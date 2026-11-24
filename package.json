@@ -14,7 +14,8 @@
     "publier": "scripts/publier.sh",
     "verifier-en-ligne": "electron scripts/verifier-en-ligne.js",
     "publier-windows": "scripts/publier-windows.sh",
-    "etat": "scripts/etat.sh"
+    "etat": "scripts/etat.sh",
+    "essai-ecole-directe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/essai-ecole-directe.mjs"
   },
   "devDependencies": {
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",

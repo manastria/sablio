@@ -20,8 +20,9 @@ npm test --silent
 
 rm -rf "$SORTIE"
 mkdir -p "$SORTIE"
-# Tout src/ sauf le processus principal et le pont d'Electron.
-tar -C src --exclude=./main.js --exclude=./preload.js -cf - . | tar -C "$SORTIE" -xf -
+# Tout src/ sauf le processus principal, le pont d’Electron et le client
+# École Directe (inutilisable depuis le navigateur).
+tar -C src --exclude=./main.js --exclude=./preload.js --exclude=./ecole-directe.js -cf - . | tar -C "$SORTIE" -xf -
 cp web/.htaccess "$SORTIE/.htaccess"
 
 OPTIONS=(--exclude "/.user.ini" --exclude "/.infomaniak-maintenance.html" --checksum --verbose)

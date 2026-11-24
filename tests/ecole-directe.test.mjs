@@ -1,0 +1,211 @@
+// Client École Directe (ecole-directe.js) face à un faux serveur qui suit le
+// protocole : jeton GTK, question de sécurité, appareil de confiance (cn/cv),
+// jeton renouvelé à chaque réponse. Aucun accès au réseau.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as ed from '../src/ecole-directe.js';
+
+const QUESTION = 'Quelle est votre année de naissance ?';
+const PROPOSITIONS = ['2008', '2009', '2010', '2011'];
+const APPAREIL = { cn: 'CN-SERVEUR', cv: 'CV-SERVEUR' };
+const COMPTE_ELEVE = {
+  id: 4242, typeCompte: 'E', prenom: 'Léo', nom: 'Martin', nomEtablissement: 'Lycée Exemple',
+  profile: { classe: { id: 7, libelle: 'Seconde 3' } },
+};
+
+// Faux serveur : `options` règle son comportement, `appels` garde chaque requête.
+function fauxServeur(options = {}) {
+  const o = { motDePasse: 'Mot de passe+%é', reponse: '2009', appareilValide: true, ...options };
+  const appels = [];
+  let numeroJeton = 0;
+  const nouveauJeton = () => `jeton-${++numeroJeton}`;
+  const json = (corps, entetes = {}) => new Response(JSON.stringify(corps), { headers: { 'content-type': 'application/json', ...entetes } });
+
+  async function fetch(url, init = {}) {
+    const u = new URL(url);
+    const entetes = Object.fromEntries(Object.entries(init.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+    const corps = init.body ? JSON.parse(init.body.replace(/^data=/, '')) : null;
+    const appel = { chemin: u.pathname, verbe: u.searchParams.get('verbe'), version: u.searchParams.get('v'), entetes, corps };
+    appels.push(appel);
+
+    if (u.pathname === '/v3/login.awp' && u.searchParams.get('gtk') === '1') {
+      return new Response('', { headers: [['set-cookie', 'GTK=valeur-gtk; path=/; secure'], ['set-cookie', 'autre=42; httponly']] });
+    }
+    if (o.versionRefusee) return json({ code: 517, message: 'Version invalide' });
+    if (u.pathname === '/v3/login.awp') {
+      assert.equal(entetes['x-gtk'], 'valeur-gtk');
+      assert.equal(entetes.cookie, 'GTK=valeur-gtk; autre=42');
+      if (decodeURIComponent(corps.motdepasse) !== o.motDePasse) return json({ code: 505, message: 'Identifiant et/ou mot de passe invalide !' });
+      const appareilConnu = corps.cn === APPAREIL.cn && corps.cv === APPAREIL.cv && corps.fa?.[0]?.cn === APPAREIL.cn;
+      if (appareilConnu && o.appareilValide) return json({ code: 200, data: { accounts: [COMPTE_ELEVE] } }, { 'x-token': nouveauJeton() });
+      return json({ code: 250, message: '' }, { 'x-token': nouveauJeton(), '2fa-token': 'jeton-2fa' });
+    }
+    if (u.pathname === '/v3/connexion/doubleauth.awp') {
+      assert.equal(entetes['2fa-token'], 'jeton-2fa');
+      if (appel.verbe === 'get') {
+        return json({ code: 200, data: { question: ed.encoderBase64(QUESTION), propositions: PROPOSITIONS.map(ed.encoderBase64) } }, { 'x-token': nouveauJeton() });
+      }
+      if (ed.decoderBase64(corps.choix) !== o.reponse) return json({ code: 200, data: {} }, { 'x-token': nouveauJeton() });
+      o.appareilValide = true;
+      return json({ code: 200, data: APPAREIL }, { 'x-token': nouveauJeton() });
+    }
+    if (!entetes['x-token']) return json({ code: 520, message: 'Token invalide' });
+    if (u.pathname === '/v3/E/4242/emploidutemps.awp') {
+      return json({ code: 200, data: [{ id: 1, matiere: 'MATHEMATIQUES', start_date: `${corps.dateDebut} 08:00`, end_date: `${corps.dateDebut} 09:00`, isAnnule: false }] }, { 'x-token': nouveauJeton() });
+    }
+    if (u.pathname === '/v3/Eleves/4242/cahierdetexte.awp') return json({ code: 210, data: [] }, { 'x-token': nouveauJeton() });
+    if (u.pathname === '/v3/Eleves/4242/cahierdetexte/2026-11-25.awp') {
+      return json({ code: 200, data: { date: '2026-11-25', matieres: [{ id: 9, matiere: 'FRANCAIS', aFaire: { contenu: ed.encoderBase64('<p>Lire le chapitre 3 : « Gargantua »</p>'), effectue: false } }] } });
+    }
+    return new Response('introuvable', { status: 404, headers: { 'x-code': '404' } });
+  }
+  return { fetch, appels, options: o };
+}
+
+const choisir = (reponse) => {
+  const questions = [];
+  const repondre = async ({ question, propositions }) => {
+    questions.push({ question, propositions });
+    return reponse;
+  };
+  return { repondre, questions };
+};
+
+test('base64 en UTF-8 dans les deux sens, accents et guillemets compris', () => {
+  const texte = 'Quelle est la ville de naissance de votre mère ? « Évreux »';
+  assert.equal(ed.decoderBase64(ed.encoderBase64(texte)), texte);
+  assert.equal(ed.decoderBase64(''), '');
+  assert.equal(ed.decoderBase64(null), '');
+});
+
+test('première connexion : question de sécurité, puis appareil de confiance', async () => {
+  const s = fauxServeur();
+  const { repondre, questions } = choisir('2009');
+  const client = ed.creerClient({ fetch: s.fetch });
+  const r = await client.connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', repondre });
+
+  assert.deepEqual(questions, [{ question: QUESTION, propositions: PROPOSITIONS }]);
+  assert.deepEqual(r.appareil, APPAREIL);
+  assert.deepEqual(r.eleves, [{ id: '4242', prenom: 'Léo', nom: 'Martin', classe: 'Seconde 3', etablissement: 'Lycée Exemple' }]);
+  assert.equal(client.connecte, true);
+  // GTK, connexion, question, réponse, GTK, connexion avec cn/cv.
+  assert.deepEqual(s.appels.map((a) => `${a.chemin.replace('/v3/', '')}${a.verbe ? `:${a.verbe}` : ''}`),
+    ['login.awp', 'login.awp', 'connexion/doubleauth.awp:get', 'connexion/doubleauth.awp:post', 'login.awp', 'login.awp']);
+  assert.ok(s.appels.every((a) => a.version === ed.VERSION_API));
+  // Le mot de passe part encodé : « + » et « % » ne doivent pas être mal lus.
+  assert.equal(s.appels[1].corps.motdepasse, 'Mot%20de%20passe%2B%25%C3%A9');
+  assert.equal(ed.decoderBase64(s.appels[3].corps.choix), '2009');
+  assert.deepEqual(s.appels[5].corps.fa, [APPAREIL]);
+});
+
+test('appareil de confiance accepté : pas de question, une seule connexion', async () => {
+  const s = fauxServeur();
+  const { repondre, questions } = choisir('2009');
+  const r = await ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', appareil: APPAREIL, repondre });
+  assert.equal(questions.length, 0);
+  assert.deepEqual(r.appareil, APPAREIL);
+  assert.equal(s.appels.filter((a) => a.chemin === '/v3/login.awp' && a.corps).length, 1);
+});
+
+test('appareil de confiance refusé : nouvelle question, nouvel appareil', async () => {
+  const s = fauxServeur({ appareilValide: false });
+  const { repondre, questions } = choisir('2009');
+  const r = await ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', appareil: APPAREIL, repondre });
+  assert.equal(questions.length, 1);
+  assert.deepEqual(r.appareil, APPAREIL);
+});
+
+test('mauvais mot de passe : erreur claire, une seule tentative (risque de blocage du compte)', async () => {
+  const s = fauxServeur();
+  const { repondre, questions } = choisir('2009');
+  await assert.rejects(
+    ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'faux', appareil: APPAREIL, repondre }),
+    { name: 'ErreurEcoleDirecte', code: 505, message: /mot de passe incorrect/ },
+  );
+  assert.equal(questions.length, 0);
+  assert.equal(s.appels.filter((a) => a.corps?.motdepasse).length, 1);
+});
+
+test('réponse fausse à la question de sécurité : pas de nouvel essai', async () => {
+  const s = fauxServeur();
+  const { repondre } = choisir('2010');
+  await assert.rejects(
+    ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', repondre }),
+    /question de sécurité refusée/,
+  );
+  assert.equal(s.appels.filter((a) => a.verbe === 'post').length, 1);
+});
+
+test('réponse hors des propositions : abandon avant de l’envoyer', async () => {
+  const s = fauxServeur();
+  const { repondre } = choisir('1999');
+  await assert.rejects(
+    ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', repondre }),
+    /absente des propositions/,
+  );
+  assert.equal(s.appels.filter((a) => a.verbe === 'post').length, 0);
+});
+
+test('question demandée sans moyen d’y répondre : erreur 250', async () => {
+  const s = fauxServeur();
+  await assert.rejects(
+    ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é' }),
+    { code: 250 },
+  );
+});
+
+test('version refusée : le message dit quoi mettre à jour', async () => {
+  const s = fauxServeur({ versionRefusee: true });
+  await assert.rejects(
+    ed.creerClient({ fetch: s.fetch }).connecter({ identifiant: 'leo.martin', motDePasse: 'x' }),
+    { code: 517, message: /VERSION_API/ },
+  );
+});
+
+test('version de l’API réglable', async () => {
+  const s = fauxServeur();
+  await ed.creerClient({ fetch: s.fetch, version: '9.9.9' }).connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', appareil: APPAREIL });
+  assert.ok(s.appels.every((a) => a.version === '9.9.9'));
+});
+
+test('lectures : jeton renouvelé à chaque réponse, « sans données » devient vide', async () => {
+  const s = fauxServeur();
+  const client = ed.creerClient({ fetch: s.fetch });
+  await assert.rejects(client.emploiDuTemps('4242', '2026-11-23', '2026-11-29'), /Pas connecté/);
+  await client.connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', appareil: APPAREIL });
+
+  const cours = await client.emploiDuTemps('4242', '2026-11-23', '2026-12-06');
+  assert.equal(cours.length, 1);
+  assert.equal(cours[0].start_date, '2026-11-23 08:00');
+  const appelEdt = s.appels.at(-1);
+  assert.deepEqual(appelEdt.corps, { dateDebut: '2026-11-23', dateFin: '2026-12-06', avecTrous: false });
+  assert.equal(appelEdt.verbe, 'get');
+
+  assert.deepEqual(await client.devoirsAVenir('4242'), {});
+  // Le jeton reçu avec l'emploi du temps sert à la requête suivante.
+  assert.notEqual(s.appels.at(-1).entetes['x-token'], appelEdt.entetes['x-token']);
+
+  const jour = await client.cahierDuJour('4242', '2026-11-25');
+  assert.equal(ed.decoderBase64(jour.matieres[0].aFaire.contenu), '<p>Lire le chapitre 3 : « Gargantua »</p>');
+});
+
+test('lectures : identifiant et date contrôlés avant de construire l’adresse', async () => {
+  const s = fauxServeur();
+  const client = ed.creerClient({ fetch: s.fetch });
+  await client.connecter({ identifiant: 'leo.martin', motDePasse: 'Mot de passe+%é', appareil: APPAREIL });
+  await assert.rejects(client.devoirsAVenir('../4242'), /Identifiant d’élève inattendu/);
+  await assert.rejects(client.cahierDuJour('4242', '25/11/2026'), /Date inattendue/);
+});
+
+test('élèves d’un compte famille', () => {
+  const famille = {
+    id: 1, typeCompte: '1', nomEtablissement: 'Collège Exemple',
+    profile: { eleves: [
+      { id: 11, prenom: 'Léo', nom: 'Martin', classe: { libelle: '4e B' } },
+      { id: 12, prenom: 'Zoé', nom: 'Martin', classe: { libelle: '6e A' }, nomEtablissement: 'École Exemple' },
+    ] },
+  };
+  assert.deepEqual(ed.elevesDesComptes([famille]).map((e) => `${e.id} ${e.prenom} ${e.classe} ${e.etablissement}`),
+    ['11 Léo 4e B Collège Exemple', '12 Zoé 6e A École Exemple']);
+  assert.deepEqual(ed.elevesDesComptes(undefined), []);
+});
