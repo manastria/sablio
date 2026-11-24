@@ -209,3 +209,35 @@ test('élèves d’un compte famille', () => {
     ['11 Léo 4e B Collège Exemple', '12 Zoé 6e A École Exemple']);
   assert.deepEqual(ed.elevesDesComptes(undefined), []);
 });
+
+test('devoirs extraits du cahier de textes : textes décodés, contrôles, faits', () => {
+  const jours = {
+    '2026-11-27': { date: '2026-11-27', matieres: [
+      { id: 501, matiere: 'MATHEMATIQUES', codeMatiere: 'MATHS', interrogation: true,
+        aFaire: { idDevoir: 501, contenu: ed.encoderBase64('<p>Réviser le chapitre 4&nbsp;</p>'), effectue: false, donneLe: '2026-11-20' } },
+      // Contenu de séance seul : pas un devoir.
+      { id: 502, matiere: 'FRANCAIS', codeMatiere: 'FRANC', contenuDeSeance: { contenu: ed.encoderBase64('<p>Cours</p>') } },
+    ] },
+    '2026-11-26': { date: '2026-11-26', matieres: [
+      { id: 400, matiere: 'ANGLAIS LV1', codeMatiere: 'AGL1', interrogation: false,
+        aFaire: { idDevoir: 400, contenu: '', effectue: true, donneLe: '2026-11-19' } },
+    ] },
+  };
+  assert.deepEqual(ed.extraireDevoirs(jours), [
+    { origineId: '400', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26', html: '', fait: true, controle: false, donneLe: '2026-11-19' },
+    { origineId: '501', code: 'MATHS', matiere: 'MATHEMATIQUES', pour: '2026-11-27', html: '<p>Réviser le chapitre 4&nbsp;</p>', fait: false, controle: true, donneLe: '2026-11-20' },
+  ]);
+  assert.deepEqual(ed.extraireDevoirs(undefined), []);
+});
+
+test('cours extraits de l’emploi du temps, sans les journées de congé', () => {
+  const liste = [
+    { codeMatiere: 'EPS', matiere: 'ED.PHYSIQUE & SPORT.', typeCours: 'COURS', start_date: '2026-11-25 10:10', end_date: '2026-11-25 12:00', isAnnule: false, isModifie: false },
+    { codeMatiere: 'SVT', matiere: 'SCIENCES VIE & TERRE', typeCours: 'COURS', start_date: '2026-11-24 15:50', end_date: '2026-11-24 16:45', isAnnule: true, isModifie: true },
+    { codeMatiere: '', matiere: ' ', typeCours: 'CONGE', start_date: '2026-12-19 00:00', end_date: '2026-12-19 23:59' },
+  ];
+  assert.deepEqual(ed.extraireCours(liste), [
+    { code: 'SVT', matiere: 'SCIENCES VIE & TERRE', date: '2026-11-24', debut: '15:50', fin: '16:45', annule: true, modifie: true },
+    { code: 'EPS', matiere: 'ED.PHYSIQUE & SPORT.', date: '2026-11-25', debut: '10:10', fin: '12:00', annule: false, modifie: false },
+  ]);
+});

@@ -2,7 +2,7 @@
 // La version est dans PRAGMA user_version. Partagé par le worker de stockage
 // et par les tests (tests/schema.test.mjs, avec le SQLite de Node).
 
-export const VERSION = 8;
+export const VERSION = 9;
 export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS devoir (
     id TEXT PRIMARY KEY,
@@ -103,6 +103,18 @@ export const MIGRATIONS = {
   // 8 : qui a créé un événement (« eleve » : créé sous verrou, modifiable sans code).
   8: `
     ALTER TABLE serie ADD COLUMN auteur TEXT;
+  `,
+  // 9 : devoirs importés (École Directe…) : d'où ils viennent, leur identifiant
+  // là-bas (un devoir supprimé garde le sien : il ne revient pas), l'empreinte
+  // de la version reçue et celle de la copie écrite (pour savoir qui a changé
+  // quoi) ; contrôle annoncé.
+  9: `
+    ALTER TABLE devoir ADD COLUMN controle INTEGER;
+    ALTER TABLE devoir ADD COLUMN origine TEXT;
+    ALTER TABLE devoir ADD COLUMN origine_id TEXT;
+    ALTER TABLE devoir ADD COLUMN origine_empreinte TEXT;
+    ALTER TABLE devoir ADD COLUMN copie_empreinte TEXT;
+    CREATE UNIQUE INDEX devoir_origine ON devoir (origine, origine_id) WHERE origine_id IS NOT NULL;
   `,
 };
 

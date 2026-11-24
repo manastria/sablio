@@ -110,9 +110,12 @@ function inserer(devoirs) {
   db.transaction(() => {
     for (const d of devoirs) {
       db.exec({
-        sql: `INSERT INTO devoir (id, matiere, texte, contenu, pour, serie, date_origine, a_faire_le, modifie_le)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        bind: [d.id, d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null, Date.now()],
+        sql: `INSERT INTO devoir (id, matiere, texte, contenu, pour, serie, date_origine, a_faire_le, fait, controle,
+                origine, origine_id, origine_empreinte, copie_empreinte, modifie_le)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        bind: [d.id, d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null,
+          d.fait ? 1 : 0, d.controle ? 1 : null, d.origine ?? null, d.origineId ?? null, d.origineEmpreinte ?? null,
+          d.copieEmpreinte ?? null, Date.now()],
       });
     }
   });
@@ -152,9 +155,10 @@ const operations = {
 
   devoirs() {
     return db.selectObjects(
-      `SELECT id, matiere, texte, contenu, pour, fait, serie, date_origine AS dateOrigine, a_faire_le AS aFaireLe
+      `SELECT id, matiere, texte, contenu, pour, fait, serie, date_origine AS dateOrigine, a_faire_le AS aFaireLe,
+              controle, origine, origine_id AS origineId
        FROM devoir WHERE supprime = 0 ORDER BY pour, rowid`,
-    );
+    ).map((d) => ({ ...d, controle: Boolean(d.controle) }));
   },
 
   marquer({ id, fait }) {

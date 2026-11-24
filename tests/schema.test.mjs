@@ -48,6 +48,24 @@ test('une base de la version 3 garde le rattachement de ses devoirs à leur cour
   assert.deepEqual({ ...db.prepare('SELECT serie, date_origine FROM devoir').get() }, { serie: 's1-0855-ma', date_origine: '2026-11-23' });
 });
 
+test('une base de la version 8 garde ses devoirs ; un devoir importé ne peut exister qu’une fois', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`${SCHEMA} ${[2, 3, 4, 5, 6, 7, 8].map((v) => MIGRATIONS[v]).join(' ')} PRAGMA user_version = 8;`);
+  db.prepare("INSERT INTO devoir (id, matiere, texte, pour, fait, modifie_le) VALUES ('x', 'an', 'Saisi à la main', '2026-11-26', 1, 0)").run();
+  ouvrir(db);
+  assert.equal(version(db), VERSION);
+  assert.deepEqual({ ...db.prepare('SELECT texte, fait, controle, origine, origine_id FROM devoir').get() },
+    { texte: 'Saisi à la main', fait: 1, controle: null, origine: null, origine_id: null });
+
+  const importer = db.prepare("INSERT INTO devoir (id, matiere, texte, pour, modifie_le, origine, origine_id) VALUES (?, 'ma', 'Ex. 49', '2026-11-27', 0, ?, ?)");
+  importer.run('ed-1', 'ecoledirecte', '1');
+  assert.throws(() => importer.run('ed-1-bis', 'ecoledirecte', '1'), /UNIQUE/);
+  importer.run('autre-1', 'pronote', '1');
+  // Les devoirs saisis à la main n'ont pas d'identifiant d'origine : pas de conflit.
+  db.prepare("INSERT INTO devoir (id, matiere, texte, pour, modifie_le) VALUES ('y', 'fr', 'Lire', '2026-11-27', 0)").run();
+  assert.equal(db.prepare('SELECT count(*) AS n FROM devoir').get().n, 4);
+});
+
 test('rouvrir une base à jour ne change rien', () => {
   const db = new DatabaseSync(':memory:');
   ouvrir(db);

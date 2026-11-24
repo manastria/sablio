@@ -4,7 +4,7 @@
 // tout de suite pendant la mise au point), le cache si le réseau ne répond pas.
 // L'application définitive mettra plutôt tout en cache d'un bloc, par version.
 
-const CACHE = 'sablio-4';
+const CACHE = 'sablio-5';
 const DELAI_RESEAU = 3000;
 const FICHIERS = [
   './',
@@ -33,6 +33,7 @@ const FICHIERS = [
   './app/verrou.js',
   './emploi-du-temps.js',
   './contenu.js',
+  './import-devoirs.js',
   './vacances.js',
   './version.js',
   './secours.js',

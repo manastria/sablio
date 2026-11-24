@@ -59,6 +59,47 @@ export function elevesDesComptes(comptes) {
   return eleves;
 }
 
+// --- Réponses réduites à ce dont Sablio a besoin, textes décodés ---
+// C'est ce qui passe du processus principal à la page.
+
+// Devoirs du cahier de textes, à partir des réponses de cahierDuJour rangées
+// par date : { 'AAAA-MM-JJ': { date, matieres: [...] } }.
+export function extraireDevoirs(jours) {
+  const devoirs = [];
+  for (const [date, jour] of Object.entries(jours ?? {})) {
+    for (const m of jour?.matieres ?? []) {
+      if (!m.aFaire) continue;
+      devoirs.push({
+        origineId: String(m.aFaire.idDevoir ?? m.id),
+        code: m.codeMatiere ?? '',
+        matiere: (m.matiere ?? '').trim(),
+        pour: jour.date ?? date,
+        html: decoderBase64(m.aFaire.contenu),
+        fait: Boolean(m.aFaire.effectue),
+        controle: Boolean(m.interrogation),
+        donneLe: m.aFaire.donneLe ?? null,
+      });
+    }
+  }
+  return devoirs.sort((a, b) => a.pour.localeCompare(b.pour) || a.matiere.localeCompare(b.matiere));
+}
+
+// Cours datés de l'emploi du temps, sans les journées de congé.
+export function extraireCours(liste) {
+  return (liste ?? [])
+    .filter((c) => c.typeCours !== 'CONGE' && (c.matiere ?? '').trim() && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(c.start_date ?? ''))
+    .map((c) => ({
+      code: c.codeMatiere ?? '',
+      matiere: c.matiere.trim(),
+      date: c.start_date.slice(0, 10),
+      debut: c.start_date.slice(11, 16),
+      fin: (c.end_date ?? '').slice(11, 16),
+      annule: Boolean(c.isAnnule),
+      modifie: Boolean(c.isModifie),
+    }))
+    .sort((a, b) => `${a.date} ${a.debut}`.localeCompare(`${b.date} ${b.debut}`));
+}
+
 // Réponse École Directe : JSON { code, message, data, token }, ou à défaut
 // le code dans l'en-tête x-code.
 async function lireReponse(reponse) {
