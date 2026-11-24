@@ -1,9 +1,10 @@
 // Essai de connexion réelle à École Directe, depuis un terminal :
-//   node scripts/essai-ecole-directe.mjs [--version-api 4.104.3]
+//   npm run essai-ecole-directe [-- --semaines 4 --version-api 4.104.3]
 // Demande l'identifiant et le mot de passe (non affiché, jamais enregistré),
 // la question de sécurité au premier passage, puis enregistre les réponses
 // brutes dans essais-ed/ (non versionné : données personnelles) :
-// emploi du temps de cette semaine et de la suivante, devoirs à venir.
+// emploi du temps de cette semaine et des suivantes (2 par défaut, 10 au
+// plus), devoirs à venir.
 // L'appareil de confiance (cn/cv) est gardé dans essais-ed/appareil.json pour
 // éviter de reposer la question : chaque nouvelle question compte pour le
 // blocage du compte.
@@ -18,8 +19,12 @@ import * as ed from '../src/ecole-directe.js';
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dossier = path.join(racine, 'essais-ed');
 const fichierAppareil = path.join(dossier, 'appareil.json');
-const i = process.argv.indexOf('--version-api');
-const version = i >= 0 ? process.argv[i + 1] : ed.VERSION_API;
+const option = (nom) => {
+  const i = process.argv.indexOf(nom);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+const version = option('--version-api') ?? ed.VERSION_API;
+const semaines = Math.min(10, Math.max(1, Number.parseInt(option('--semaines') ?? '2', 10) || 2));
 
 // Masquer la saisie du mot de passe : readline réaffiche chaque frappe sur sa
 // sortie, qu'on rend muette le temps de la question.
@@ -94,11 +99,11 @@ async function principal() {
     eleve = eleves[Number.parseInt(await demander('Numéro de l’élève : '), 10) - 1] ?? eleve;
   }
 
-  // Cette semaine et la suivante, du lundi au dimanche.
+  // Cette semaine et les suivantes, du lundi au dimanche.
   const lundi = new Date();
   lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
   const dimanche = new Date(lundi);
-  dimanche.setDate(lundi.getDate() + 13);
+  dimanche.setDate(lundi.getDate() + 7 * semaines - 1);
   console.log(`\nEmploi du temps du ${isoLocal(lundi)} au ${isoLocal(dimanche)}`);
   const cours = await client.emploiDuTemps(eleve.id, isoLocal(lundi), isoLocal(dimanche));
   ecrireJson('emploi-du-temps.json', cours);
