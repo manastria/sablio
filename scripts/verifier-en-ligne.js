@@ -1,6 +1,7 @@
 // Vérifie la version en ligne dans Chromium (Electron) : pas d'erreur dans la
 // console, base SQLite ouverte dans le stockage privé, service worker actif
-// (hors ligne possible), page de secours. Données à part, effacées à chaque fois.
+// (hors ligne possible), page de secours, guide, robots.txt et plan du site.
+// Données à part, effacées à chaque fois.
 //
 //   npx electron scripts/verifier-en-ligne.js [adresse]
 'use strict';
@@ -49,6 +50,13 @@ app.whenReady().then(async () => {
   await fenetre.loadURL(new URL('guide/', adresse).href);
   await attendre(1500);
   verifier('guide', await page(`document.title === 'Sablio – guide' && document.images[1].complete && document.images[1].naturalWidth > 0`));
+
+  // Pour les moteurs de recherche : robots.txt annonce le plan du site, qui liste le guide.
+  const texte = async (chemin) => (await fetch(new URL(chemin, adresse))).text();
+  const robots = await texte('robots.txt');
+  const plan = await texte('sitemap.xml');
+  verifier('robots.txt et plan du site', /Sitemap: https:\/\/\S+\/sitemap\.xml/.test(robots) && /Disallow: \/secours/.test(robots)
+    && plan.includes('<urlset') && plan.includes('/guide/</loc>'));
 
   verifier('aucune erreur dans la console', erreurs.length === 0, erreurs.join(' | ').slice(0, 300));
   console.log(resultats.join('\n'));

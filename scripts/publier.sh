@@ -24,6 +24,17 @@ mkdir -p "$SORTIE"
 # École Directe (inutilisable depuis le navigateur).
 tar -C src --exclude=./main.js --exclude=./main-ecole-directe.js --exclude=./preload.js --exclude=./ecole-directe.js -cf - . | tar -C "$SORTIE" -xf -
 cp web/.htaccess "$SORTIE/.htaccess"
+cp web/robots.txt "$SORTIE/robots.txt"
+# Plan du site pour les moteurs de recherche : l'application et le guide,
+# datés par le dernier commit qui les touche.
+date_page() { git log -1 --format=%cs -- "$@"; }
+cat > "$SORTIE/sitemap.xml" <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://sablio.manastria.fr/</loc><lastmod>$(date_page src/index.html src/app src/style.css)</lastmod></url>
+  <url><loc>https://sablio.manastria.fr/guide/</loc><lastmod>$(date_page src/guide)</lastmod></url>
+</urlset>
+XML
 
 OPTIONS=(--exclude "/.user.ini" --exclude "/.infomaniak-maintenance.html" --checksum --verbose)
 if [ "${1:-}" = "--essai" ]; then

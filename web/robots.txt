@@ -1,0 +1,7 @@
+# Sablio sur sablio.manastria.fr. Publié par scripts/publier.sh.
+# Tout est public, sauf la page de secours (code adulte oublié), inutile
+# dans un moteur de recherche.
+User-agent: *
+Disallow: /secours
+
+Sitemap: https://sablio.manastria.fr/sitemap.xml
