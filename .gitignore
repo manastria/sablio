@@ -4,3 +4,6 @@ dist/
 !scripts/
 src/vendor/
 essais-ed/
+# Garde-fou : une base réelle d’élève (données personnelles) ne va pas
+# dans les essais versionnés ; les fichiers réels vont dans essais-ed/.
+tests/*.sqlite
