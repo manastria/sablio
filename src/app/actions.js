@@ -8,6 +8,7 @@ import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
 import { planifierSauvegarde, stockage } from './donnees.js';
 import { exporterEmploiDuTemps, importerEmploiDuTemps, nommerEleve, viderEmploiDuTemps } from './echange.js';
 import { majChampsSerie, ouvrirCategorie, ouvrirCycle, ouvrirSerie, supprimerCategorieEditee, supprimerSerieEditee } from './emploi-du-temps.js';
+import { afficherMatieres, changerCompteEd, ouvrirImportEd } from './import-ed.js';
 import { allerAuJour, ligneSeance } from './jour.js';
 import { ouvrirPeriode, ouvrirVacances, supprimerPeriodeEditee } from './jours-sans-cours.js';
 import { basculerOutils, basculerPanneau, changerProfil, mesurerFluidite, rapport, resumeSqlite } from './outils.js';
@@ -39,6 +40,9 @@ export const actions = {
   'jour-decaler': (bouton) => allerAuJour(edt.ajouterJours(etat.jour, Number(bouton.dataset.jours))),
   'jour-aujourdhui': () => allerAuJour(maintenant()),
   ajouter: () => ouvrirAjout(),
+  'ecole-directe': () => ouvrirImportEd(),
+  'ed-changer-compte': () => changerCompteEd(),
+  'ed-matieres': () => afficherMatieres(),
   'fermer-detail': () => $('#detail').close(),
   'serie-nouvelle': (bouton) => ouvrirSerie(null, Number(bouton.dataset.jour)),
   'cycle-modifier': () => ouvrirCycle(),

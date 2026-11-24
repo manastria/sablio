@@ -241,3 +241,34 @@ test('cours extraits de l’emploi du temps, sans les journées de congé', () =
     { code: 'EPS', matiere: 'ED.PHYSIQUE & SPORT.', date: '2026-11-25', debut: '10:10', fin: '12:00', annule: false, modifie: false },
   ]);
 });
+
+test('de bout en bout avec le faux serveur des captures : question, appareil, cours et devoirs', async () => {
+  const { creerFauxServeur, COMPTE } = await import('./faux-ecole-directe.mjs');
+  const serveur = creerFauxServeur({
+    devoirs: [
+      { id: 71, code: 'MATHS', matiere: 'MATHEMATIQUES', pour: '2026-11-26', html: '<p>Ex. 3 p. 40 « fractions »</p>', controle: true },
+      { id: 72, code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-24', html: '<p>Workbook</p>', fait: true },
+    ],
+    cours: [
+      { code: 'MATHS', matiere: 'MATHEMATIQUES', date: '2026-11-23', debut: '08:55', fin: '09:50' },
+      { code: 'MATHS', matiere: 'MATHEMATIQUES', date: '2026-12-21', debut: '08:55', fin: '09:50' },
+    ],
+  });
+  const client = ed.creerClient({ fetch: serveur.fetch });
+  const questions = [];
+  const r = await client.connecter({ identifiant: COMPTE.identifiant, motDePasse: COMPTE.motDePasse, repondre: async (q) => { questions.push(q.question); return COMPTE.reponse; } });
+  assert.deepEqual(questions, [COMPTE.question]);
+  assert.deepEqual(r.appareil, { cn: 'cn-essai', cv: 'cv-essai' });
+
+  // Mercredi 25 novembre : du lundi 23 au dimanche 20 décembre (4 semaines).
+  const lot = await ed.recupererPourImport(client, r.eleves[0].id, { aujourdhui: new Date('2026-11-25T10:00') });
+  assert.deepEqual(lot.cours.map((c) => c.date), ['2026-11-23']);
+  assert.deepEqual(lot.devoirs.map((d) => [d.origineId, d.pour, d.html, d.controle, d.fait]), [
+    ['72', '2026-11-24', '<p>Workbook</p>', false, true],
+    ['71', '2026-11-26', '<p>Ex. 3 p. 40 « fractions »</p>', true, false],
+  ]);
+
+  // Deuxième connexion avec l'appareil retenu : pas de question.
+  const r2 = await ed.creerClient({ fetch: serveur.fetch }).connecter({ identifiant: COMPTE.identifiant, motDePasse: COMPTE.motDePasse, appareil: r.appareil, repondre: async () => assert.fail('question reposée') });
+  assert.equal(r2.eleves[0].prenom, 'Léo');
+});

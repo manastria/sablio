@@ -173,7 +173,10 @@ export function planifierImport({
       const double = manuels.find((d) => !relies.has(d.id) && d.matiere === cle && d.pour === recu.pour);
       if (double) {
         relies.add(double.id);
-        actions.push({ type: 'relier', recu, existant: double, devoir: { ...propose, id: double.id, fait: double.fait || recu.fait }, sansCours });
+        actions.push({
+          type: 'relier', recu, existant: double, devoir: { ...propose, id: double.id, fait: double.fait || recu.fait }, sansCours,
+          idNouveau: `${prefixe}-${recu.origineId}`,
+        });
       } else {
         actions.push({ type: 'nouveau', recu, devoir: { ...propose, id: `${prefixe}-${recu.origineId}` }, sansCours });
       }
@@ -184,4 +187,37 @@ export function planifierImport({
   for (const a of actions) resume[a.type] = (resume[a.type] ?? 0) + 1;
   resume.sansCours = actions.filter((a) => a.sansCours && ['nouveau', 'relier', 'modifie', 'conflit'].includes(a.type)).length;
   return { actions, resume };
+}
+
+// --- Ce que l'élève a choisi, en écritures pour le stockage ---
+
+// Empreinte de copie d'un devoir dont l'élève a gardé son propre texte :
+// elle ne correspond à aucun texte, donc toute nouvelle version reçue sera
+// présentée comme un conflit au lieu de l'écraser.
+export const COPIE_GARDEE = 'texte-garde';
+
+// `choix[i]` pour l'action i (par défaut, la proposition la plus prudente) :
+//   nouveau, modifie, fait : true (par défaut) ou false ;
+//   relier  : 'garder' (par défaut : son texte, relié au devoir reçu), 'remplacer', 'deux' ;
+//   conflit : 'garder' (par défaut) ou 'remplacer'.
+export function ecrituresDepuisChoix(actions, choix = {}) {
+  const ecritures = [];
+  actions.forEach((a, i) => {
+    const c = choix[i];
+    if (a.type === 'nouveau' && c !== false) ecritures.push({ op: 'ajouter', devoir: a.devoir });
+    else if (a.type === 'modifie' && c !== false) ecritures.push({ op: 'remplacer', devoir: a.devoir });
+    else if (a.type === 'fait' && c !== false) ecritures.push({ op: 'fait', id: a.existant.id });
+    else if (a.type === 'relier') {
+      if (c === 'remplacer') ecritures.push({ op: 'remplacer', devoir: a.devoir });
+      else if (c === 'deux') ecritures.push({ op: 'ajouter', devoir: { ...a.devoir, id: a.idNouveau, fait: a.recu.fait } });
+      else ecritures.push({ op: 'relier', devoir: { ...a.devoir, copieEmpreinte: COPIE_GARDEE } });
+    } else if (a.type === 'conflit') {
+      if (c === 'remplacer') ecritures.push({ op: 'remplacer', devoir: { ...a.devoir, fait: Boolean(a.existant.fait || a.recu.fait) } });
+      else {
+        ecritures.push({ op: 'vu', devoir: { id: a.existant.id, origineEmpreinte: a.devoir.origineEmpreinte } });
+        if (a.aCocher) ecritures.push({ op: 'fait', id: a.existant.id });
+      }
+    }
+  });
+  return ecritures;
 }

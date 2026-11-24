@@ -89,6 +89,8 @@ export async function chargerDevoirs() {
       dateOrigine: l.dateOrigine ?? null,
       aFaireLe: l.aFaireLe ? edt.dateDepuisIso(l.aFaireLe) : null,
       contenu: l.contenu ?? null,
+      controle: Boolean(l.controle),
+      origine: l.origine ?? null,
       matiere: edt.categorie(l.matiere) ?? { cle: l.matiere, nom: l.matiere, court: '?', picto: '❔', couleur: GRIS },
     };
     // Le devoir suit son cours ; sans cours retrouvé, il garde sa date.

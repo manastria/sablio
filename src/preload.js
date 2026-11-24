@@ -13,4 +13,14 @@ contextBridge.exposeInMainWorld('sablio', {
   copier: (texte) => ipcRenderer.invoke('copier', texte),
   premierRendu: () => ipcRenderer.send('premier-rendu'),
   surFenetre: (rappel) => ipcRenderer.on('fenetre', (_e, etat) => rappel(etat)),
+  // École Directe : la connexion se fait dans le processus principal.
+  ecoleDirecte: {
+    etat: () => ipcRenderer.invoke('ecole-directe-etat'),
+    recuperer: (demande) => ipcRenderer.invoke('ecole-directe-recuperer', demande),
+    repondre: (choix) => ipcRenderer.invoke('ecole-directe-repondre', choix),
+    oublier: () => ipcRenderer.invoke('ecole-directe-oublier'),
+    surQuestion: (rappel) => ipcRenderer.on('ecole-directe-question', (_e, question) => rappel(question)),
+    // Captures seulement : données du faux serveur.
+    essai: (donnees) => ipcRenderer.invoke('ecole-directe-essai', donnees),
+  },
 });

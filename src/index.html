@@ -57,6 +57,7 @@
       <button type="button" class="lien" data-action="sans-rappel-notifications">Ne plus me le rappeler</button>
     </div>
     <button type="button" data-action="vue" data-vue="edt">Emploi du temps et agenda</button>
+    <button type="button" data-action="ecole-directe" id="menu-ecole-directe" hidden>Devoirs d’École Directe</button>
     <label class="menu-ligne">Profil
       <select id="profil">
         <option value="primaire">Primaire</option>
@@ -211,6 +212,84 @@
       <div class="ligne boutons">
         <button value="ok" class="mise-en-avant">Importer</button>
         <button value="annuler" formnovalidate>Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Devoirs d'École Directe (version Windows) : connexion, question de
+       sécurité, matières (la première fois), puis validation. Une étape à la
+       fois ; rien n'est écrit avant « Importer ». -->
+  <dialog id="import-ed" class="large" aria-labelledby="import-ed-titre">
+    <form method="dialog" class="formulaire" novalidate>
+      <h2 id="import-ed-titre">Devoirs d’École Directe</h2>
+
+      <div data-etape="connexion" class="formulaire">
+        <p>Sablio lit le cahier de textes et range chaque devoir sur le cours de ton emploi du temps. Tu vérifies avant que rien ne soit ajouté.</p>
+        <p class="vide" id="ed-compte" hidden></p>
+        <div class="formulaire" id="ed-identifiants">
+          <label>Identifiant École Directe <input id="ed-identifiant" autocomplete="username" spellcheck="false"></label>
+          <label>Mot de passe <input id="ed-mot-de-passe" type="password" autocomplete="current-password"></label>
+          <label class="case-texte" id="ed-retenir-ligne"><input type="checkbox" id="ed-retenir"> Retenir le mot de passe sur cet ordinateur (chiffré)</label>
+        </div>
+        <p class="erreur" id="ed-erreur" role="alert" hidden></p>
+        <div class="ligne boutons">
+          <button value="connecter" class="mise-en-avant">Récupérer les devoirs</button>
+          <button value="annuler">Annuler</button>
+          <span class="espace"></span>
+          <button type="button" class="lien" data-action="ed-changer-compte" id="ed-changer" hidden>Changer de compte</button>
+        </div>
+      </div>
+
+      <div data-etape="attente" class="formulaire" hidden>
+        <p id="ed-attente">Connexion à École Directe…</p>
+      </div>
+
+      <div data-etape="question" class="formulaire" hidden>
+        <p>Première connexion depuis cet ordinateur : École Directe pose sa question de sécurité. Elle ne sera plus posée ensuite.</p>
+        <fieldset class="rendu">
+          <legend id="ed-question"></legend>
+          <div class="choix-seances" id="ed-propositions" role="radiogroup" aria-labelledby="ed-question"></div>
+        </fieldset>
+        <div class="ligne boutons">
+          <button value="repondre" class="mise-en-avant">Répondre</button>
+          <button value="annuler">Annuler</button>
+        </div>
+      </div>
+
+      <div data-etape="eleve" class="formulaire" hidden>
+        <p>Ce compte donne accès à plusieurs élèves. Lequel utilise ce Sablio ?</p>
+        <div class="choix-seances" id="ed-eleves" role="radiogroup" aria-label="Élève"></div>
+        <div class="ligne boutons">
+          <button value="eleve" class="mise-en-avant">Continuer</button>
+          <button value="annuler">Annuler</button>
+        </div>
+      </div>
+
+      <div data-etape="matieres" class="formulaire" hidden>
+        <p>À quelle matière de Sablio correspond chaque matière d’École Directe ? C’est retenu pour la suite.</p>
+        <div class="ed-matieres" id="ed-matieres"></div>
+        <div class="ligne boutons">
+          <button value="matieres" class="mise-en-avant">Continuer</button>
+          <button value="annuler">Annuler</button>
+        </div>
+      </div>
+
+      <div data-etape="revue" class="formulaire" hidden>
+        <p id="ed-resume"></p>
+        <div id="ed-revue" class="ed-revue"></div>
+        <div class="ligne boutons">
+          <button value="importer" class="mise-en-avant" id="ed-importer">Importer</button>
+          <button value="annuler">Annuler</button>
+          <span class="espace"></span>
+          <button type="button" class="lien" data-action="ed-matieres">Matières…</button>
+        </div>
+      </div>
+
+      <div data-etape="fin" class="formulaire" hidden>
+        <p id="ed-fin"></p>
+        <div class="ligne boutons">
+          <button value="annuler" class="mise-en-avant">Fermer</button>
+        </div>
       </div>
     </form>
   </dialog>

@@ -52,6 +52,7 @@ export function construireAFaire(n, profil) {
       <h2>À faire</h2>
       <p class="afaire-resume">${echapper(resume)}</p>
       <button type="button" class="mise-en-avant" data-action="ajouter">+ Devoir</button>
+      ${window.sablio?.ecoleDirecte ? '<button type="button" data-action="ecole-directe">Récupérer d’École Directe</button>' : ''}
     </div>
     ${groupes}
     ${faits.length ? `<details class="carte faits"><summary>${pluriel(faits.length, 'devoir')} fait${faits.length > 1 ? 's' : ''}</summary>

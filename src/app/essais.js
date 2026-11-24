@@ -13,6 +13,7 @@ import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
 import { actionsDonnees, preparerDemo, rafraichirDemoPerimee, rechargerTout, stockage } from './donnees.js';
 import { exportEmploiDuTemps, importEnCours, proposerImport, viderEmploiDuTemps } from './echange.js';
 import { categorieEnCours, cycleEnCours, majChampsSerie, majCycle, ouvrirCategorie, ouvrirCycle, ouvrirSerie, serieEnCours, supprimerCategorieEditee, supprimerSerieEditee } from './emploi-du-temps.js';
+import { importEd, ouvrirImportEd } from './import-ed.js';
 import { allerAuJour, texteSemaine } from './jour.js';
 import { ouvrirVacances, vacancesEnCours } from './jours-sans-cours.js';
 import { changerProfil, lancerTests, rapport } from './outils.js';
@@ -331,6 +332,135 @@ export async function essaisInterface() {
   journaliser(`Essai modification : ${etat.devoirs.length} devoirs, texte ${JSON.stringify(modifie?.texte)}, détail ${$('#detail').open ? 'rouvert' : 'fermé'}`);
   $('#detail').close();
 }
+// --- Devoirs d'École Directe, contre le faux serveur (tests/faux-ecole-directe.mjs) ---
+// En étapes, pour que main.js capture chaque écran. Le faux serveur reçoit
+// les cours de l'emploi du temps de démonstration, sous les noms d'École
+// Directe, et quelques devoirs choisis pour passer par chaque cas.
+
+const NOMS_ED = {
+  fr: ['FRANC', 'FRANCAIS'], ma: ['MATHS', 'MATHEMATIQUES'], hg: ['HI-GE', 'HISTOIRE-GEOGRAPHIE'], an: ['AGL1', 'ANGLAIS LV1'],
+  svt: ['SVT', 'SCIENCES VIE & TERRE'], pc: ['PH-CH', 'PHYSIQUE-CHIMIE'], eps: ['EPS', 'ED.PHYSIQUE & SPORT.'],
+  ap: ['A-PLA', 'ARTS PLASTIQUES'], mu: ['EDMUS', 'EDUCATION MUSICALE'], te: ['TECHN', 'TECHNOLOGIE'], '': ['DS', 'DEVOIR SURVEILLE'],
+};
+const essaiEd = { notes: [], devoirs: [] };
+const etapeEd = () => document.querySelector('#import-ed [data-etape]:not([hidden])')?.dataset.etape;
+async function attendreEtapeEd(...etapes) {
+  for (let i = 0; i < 100 && !etapes.includes(etapeEd()); i++) await new Promise((r) => setTimeout(r, 50));
+  return etapeEd();
+}
+const soumettreEd = (valeur) => $('#import-ed form').requestSubmit($(`#import-ed [data-etape]:not([hidden]) button[value="${valeur}"]`));
+const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+function prochainCoursEd(cle, apres = 1, jourSemaine = null) {
+  for (let i = apres; i < 28; i++) {
+    const jour = edt.ajouterJours(edt.debutJour(maintenant()), i);
+    if (jourSemaine !== null && jour.getDay() !== jourSemaine) continue;
+    if (jourSemaine !== null || edt.coursDuJour(jour).some((o) => o.cle === cle)) return edt.isoLocal(jour);
+  }
+  return null;
+}
+
+async function edPreparer() {
+  const lundi = edt.lundi(maintenant());
+  const cours = [];
+  for (let i = 0; i < 28; i++) {
+    const jour = edt.ajouterJours(lundi, i);
+    for (const o of edt.coursDuJour(jour)) {
+      const nom = NOMS_ED[o.cle ?? ''];
+      if (nom && (o.cle || o.titre === 'DS')) cours.push({ code: nom[0], matiere: nom[1], date: edt.isoLocal(jour), debut: hhmm(o.debut), fin: hhmm(o.fin) });
+    }
+  }
+  // Un devoir d'anglais saisi à la main : École Directe donne le même.
+  const manuel = etat.devoirs.find((d) => d.matiere.cle === 'an' && !d.fait && !d.origine);
+  essaiEd.devoirs = [
+    { id: 9001, code: 'MATHS', matiere: 'MATHEMATIQUES', pour: prochainCoursEd('ma'), controle: true, html: '<p><strong>Contrôle</strong> sur le chapitre 4 : fractions et pourcentages.&nbsp;</p>' },
+    { id: 9002, code: 'FRANC', matiere: 'FRANCAIS', pour: prochainCoursEd('fr', 2), html: '<p>Lire la suite du roman :</p><table><tr><td>Chapitre 4</td><td>p. 41 à 58</td></tr></table>' },
+    { id: 9003, code: 'AGL1', matiere: 'ANGLAIS LV1', pour: manuel ? edt.isoLocal(manuel.rendu) : prochainCoursEd('an'), html: '<p>Workbook p. 32, ex. 1 à 3</p>' },
+    // Mercredi : pas de SVT ce jour-là (travail à rendre en ligne).
+    { id: 9004, code: 'SVT', matiere: 'SCIENCES VIE & TERRE', pour: prochainCoursEd('svt', 1, 3), html: '<p>Déposer le compte rendu de TP sur l’ENT</p>' },
+    { id: 9005, code: 'HI-GE', matiere: 'HISTOIRE-GEOGRAPHIE', pour: prochainCoursEd('hg'), fait: true, html: '<p>Apprendre la carte des fleuves</p>' },
+    { id: 9006, code: 'DS', matiere: 'DEVOIR SURVEILLE', pour: prochainCoursEd('', 1, 3), html: '<p>Apporter une calculatrice</p>' },
+  ];
+  essaiEd.notes = [];
+  await window.sablio.ecoleDirecte.essai({ nouveau: true, devoirs: essaiEd.devoirs, cours });
+  await ouvrirImportEd();
+  // Mauvais mot de passe d'abord : refusé, sans question de sécurité.
+  $('#ed-identifiant').value = 'eleve.essai';
+  $('#ed-mot-de-passe').value = 'pas-le-bon';
+  soumettreEd('connecter');
+  await attendreEtapeEd('attente');
+  const apres = await attendreEtapeEd('connexion', 'question');
+  const refus = apres === 'connexion' && !$('#ed-erreur').hidden && /mot de passe/i.test($('#ed-erreur').textContent);
+  essaiEd.notes.push(`mauvais mot de passe ${refus ? 'refusé' : 'accepté à tort'}`);
+  $('#ed-mot-de-passe').value = 'essai';
+}
+
+async function edConnecter() {
+  soumettreEd('connecter');
+  const e = await attendreEtapeEd('question', 'connexion');
+  essaiEd.notes.push(`question de sécurité ${e === 'question' ? `posée (${document.querySelectorAll('input[name="ed-reponse"]').length} propositions)` : 'NON posée'}`);
+}
+
+async function edRepondre() {
+  const mars = document.querySelector('input[name="ed-reponse"][value="mars"]');
+  if (mars) mars.checked = true;
+  soumettreEd('repondre');
+  const e = await attendreEtapeEd('matieres', 'connexion', 'revue');
+  const selects = [...document.querySelectorAll('#ed-matieres select[data-code]')];
+  const reconnues = selects.filter((x) => x.value).length;
+  const ds = selects.find((x) => x.dataset.code === 'DS');
+  essaiEd.notes.push(e === 'matieres'
+    ? `matières : ${reconnues}/${selects.length} reconnues (attendu 10/11), DS ${ds?.value ? 'associé à tort' : 'à choisir'}`
+    : `matières : ÉCHEC (étape ${e}, ${$('#ed-erreur').textContent})`);
+}
+
+async function edMatieres() {
+  soumettreEd('matieres');
+  const e = await attendreEtapeEd('revue');
+  const r = importEd.plan?.resume ?? {};
+  const attendu = r.nouveau === 4 && r.relier === 1 && r.sansMatiere === 1 && r.sansCours === 1;
+  essaiEd.notes.push(`validation ${e === 'revue' ? '' : 'NON affichée '}: ${r.nouveau ?? 0} nouveaux, ${r.relier ?? 0} à relier, ${r.sansMatiere ?? 0} ignoré, ${r.sansCours ?? 0} sans cours${attendu ? '' : ' (attendu 4, 1, 1, 1 : ÉCHEC)'}`);
+}
+
+async function edImporterEtReimporter() {
+  soumettreEd('importer');
+  await attendreEtapeEd('fin');
+  const imp = (id) => etat.devoirs.find((d) => d.id === `ed-${id}`);
+  const maths = imp(9001);
+  const svt = imp(9004);
+  const ok = maths?.controle && maths.seance && svt && !svt.seance && imp(9005)?.fait && !imp(9006) && importEd.termine?.relier === 1;
+  essaiEd.notes.push(`import : ${$('#ed-fin').textContent}${ok ? '' : ' (contrôle, rattachement ou relié : ÉCHEC)'}`);
+  $('#import-ed').close();
+
+  // Second import : appareil retenu, matières retenues : rien de nouveau.
+  const reimporter = async () => {
+    await ouvrirImportEd();
+    if (!$('#ed-identifiants').hidden) {
+      $('#ed-identifiant').value = 'eleve.essai';
+      $('#ed-mot-de-passe').value = 'essai';
+    }
+    soumettreEd('connecter');
+    return attendreEtapeEd('revue', 'question', 'matieres', 'connexion');
+  };
+  let e = await reimporter();
+  essaiEd.notes.push(`second import : ${e === 'revue' && $('#ed-importer').hidden ? 'sans question, rien de nouveau' : `ÉCHEC (étape ${e}, ${$('#ed-resume').textContent})`}`);
+  $('#import-ed').close();
+
+  // Le professeur modifie un devoir : proposé en mise à jour, appliqué.
+  essaiEd.devoirs = essaiEd.devoirs.map((d) => (d.id === 9002 ? { ...d, html: '<p>Lire la suite du roman : chapitres 4 et 5</p>' } : d));
+  await window.sablio.ecoleDirecte.essai({ devoirs: essaiEd.devoirs });
+  e = await reimporter();
+  const modifie = importEd.plan?.resume.modifie === 1;
+  if (e === 'revue') {
+    soumettreEd('importer');
+    await attendreEtapeEd('fin');
+  }
+  const texte = imp(9002)?.texte ?? '';
+  essaiEd.notes.push(`modifié par le professeur : ${modifie && /chapitres 4 et 5/.test(texte) ? 'proposé et mis à jour' : `ÉCHEC (${e}, « ${texte} »)`}`);
+  $('#import-ed').close();
+  journaliser(`Essai École Directe : ${essaiEd.notes.join(' ; ')}`);
+}
+
 // Accès pour les captures automatiques (main.js).
 window.sablioEssais = {
   scenario(iso, profil, vue = 'maintenant', jour = null) {
@@ -382,4 +512,9 @@ window.sablioEssais = {
   },
   lancerTests,
   rapport,
+  edPreparer,
+  edConnecter,
+  edRepondre,
+  edMatieres,
+  edImporterEtReimporter,
 };

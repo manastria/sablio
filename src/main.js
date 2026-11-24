@@ -10,6 +10,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { pathToFileURL } = require('node:url');
+const ecoleDirecte = require('./main-ecole-directe.js');
 
 // Sous Windows, les notifications sont rattachées à cet identifiant.
 app.setAppUserModelId('fr.manastria.sablio');
@@ -208,6 +210,19 @@ ipcMain.handle('basculer-compact', () => basculerCompact());
 ipcMain.handle('copier', (_e, texte) => { clipboard.writeText(String(texte)); return true; });
 ipcMain.on('premier-rendu', () => { mesures.premierRendu ??= depuisLancement(); });
 
+// École Directe (main-ecole-directe.js). Pour les captures, un faux serveur
+// remplace le vrai ; ses données viennent de la page (essais.js).
+let fauxEcoleDirecte = null;
+if (dossierCaptures) {
+  ipcMain.handle('ecole-directe-essai', async (_e, donnees) => {
+    const { creerFauxServeur } = await import(pathToFileURL(path.join(__dirname, '..', 'tests', 'faux-ecole-directe.mjs')).href);
+    if (!fauxEcoleDirecte || donnees.nouveau) fauxEcoleDirecte = creerFauxServeur(donnees);
+    else fauxEcoleDirecte.remplacer(donnees);
+    return true;
+  });
+}
+ecoleDirecte.installer({ fetchEssai: dossierCaptures ? (...args) => fauxEcoleDirecte.fetch(...args) : null });
+
 // --- Captures automatiques (npm run captures) ---
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -374,6 +389,23 @@ async function faireCaptures(dossier) {
   await basculerCompact();
 
   await proto('lancerTests()');
+  // Devoirs d'École Directe contre le faux serveur : connexion (mauvais mot
+  // de passe, puis question de sécurité), matières, validation, puis
+  // réimports (rien de nouveau ; devoir modifié par le professeur).
+  await proto('scenario("2026-11-23T19:00", "college", "afaire")');
+  await proto('edPreparer()');
+  await capturer('45-ed-connexion');
+  await proto('edConnecter()');
+  await capturer('46-ed-question');
+  await proto('edRepondre()');
+  await capturer('47-ed-matieres');
+  await proto('edMatieres()');
+  await capturer('48-ed-revue');
+  await page.executeJavaScript(`document.querySelector('#ed-revue').scrollTop = 1e6`);
+  await capturer('50-ed-revue-relier');
+  await proto('edImporterEtReimporter()');
+  await proto('scenario("2026-11-23T19:00", "college", "afaire")');
+  await capturer('49-afaire-ed');
   await proto('essaiRepartirDeZero()');
   // Usage réel, sans dossier de sauvegarde : l'alerte du menu s'explique.
   await proto('scenario("2026-11-23T19:00", "college")');

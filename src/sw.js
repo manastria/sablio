@@ -22,6 +22,7 @@ const FICHIERS = [
   './app/emploi-du-temps.js',
   './app/essais.js',
   './app/fenetres.js',
+  './app/import-ed.js',
   './app/jour.js',
   './app/jours-sans-cours.js',
   './app/outils.js',

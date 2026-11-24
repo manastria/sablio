@@ -37,6 +37,8 @@ function stockageMemoire(raison, graine) {
   return {
     info: { mode: `mémoire seulement, rien n'est enregistré (${raison})`, persistant: false, nombre: devoirs.length },
     devoirs: async () => devoirs.map((d) => ({ ...d })),
+    devoirsPourImport: indisponible,
+    importerDevoirs: indisponible,
     marquer: async (id, fait) => { const d = devoirs.find((x) => x.id === id); if (d) d.fait = fait ? 1 : 0; },
     ajouter: async (devoir) => { devoirs.push({ ...devoir, fait: 0 }); },
     modifier: async (devoir) => { Object.assign(devoirs.find((x) => x.id === devoir.id) ?? {}, devoir); },
@@ -79,6 +81,8 @@ export async function ouvrirStockage(graine) {
     return {
       info,
       devoirs: () => appeler('devoirs'),
+      devoirsPourImport: () => appeler('devoirsPourImport'),
+      importerDevoirs: (ecritures) => appeler('importerDevoirs', { ecritures }),
       marquer: (id, fait) => appeler('marquer', { id, fait }),
       ajouter: (devoir) => appeler('ajouter', { devoir }),
       modifier: (devoir) => appeler('modifier', { devoir }),

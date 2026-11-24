@@ -164,3 +164,35 @@ test('devoir sans texte : un texte de repli, pas de contenu vide', () => {
   const { devoir } = planifier([recu({ html: '<p>&nbsp;</p>' })]).actions[0];
   assert.deepEqual([devoir.texte, devoir.contenu], ['Voir le cahier de textes', null]);
 });
+
+test('choix de l’élève en écritures : par défaut la proposition prudente', () => {
+  const manuel = { id: 'm1', matiere: 'an', pour: '2026-11-26', texte: 'workbook p. 12', fait: false, supprime: 0 };
+  const deja = { ...planifier([recu({ origineId: '9' })]).actions[0].devoir, supprime: 0, texte: 'modifié ici', contenu: 'modifié ici' };
+  const { actions } = planifier([
+    recu({ origineId: '1' }),
+    recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' }),
+    recu({ origineId: '9', html: '<p>Changé là-bas</p>', fait: true }),
+  ], [manuel, deja]);
+  assert.deepEqual(actions.map((a) => a.type), ['nouveau', 'relier', 'conflit']);
+
+  const parDefaut = imp.ecrituresDepuisChoix(actions);
+  assert.deepEqual(parDefaut.map((e) => e.op), ['ajouter', 'relier', 'vu', 'fait']);
+  assert.equal(parDefaut[1].devoir.id, 'm1');
+  assert.equal(parDefaut[1].devoir.copieEmpreinte, imp.COPIE_GARDEE);
+  assert.deepEqual(parDefaut[2].devoir, { id: deja.id, origineEmpreinte: actions[2].devoir.origineEmpreinte });
+
+  const autres = imp.ecrituresDepuisChoix(actions, { 0: false, 1: 'deux', 2: 'remplacer' });
+  assert.deepEqual(autres.map((e) => [e.op, e.devoir.id]), [['ajouter', 'ed-7'], ['remplacer', deja.id]]);
+  assert.equal(autres[1].devoir.fait, true);
+  assert.deepEqual(imp.ecrituresDepuisChoix(actions, { 1: 'remplacer' })[1].devoir.texte, 'Ex. 49 p. 51');
+});
+
+test('devoir relié en gardant son texte : une nouvelle version reçue devient un conflit, pas un écrasement', () => {
+  const manuel = { id: 'm1', matiere: 'an', pour: '2026-11-26', texte: 'workbook p. 12', fait: false, supprime: 0 };
+  const premier = planifier([recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' })], [manuel]);
+  const [{ devoir: relie }] = imp.ecrituresDepuisChoix(premier.actions);
+  // Ce que le stockage garde : son texte, et les champs d'origine.
+  const apres = { ...manuel, origine: relie.origine, origineId: relie.origineId, origineEmpreinte: relie.origineEmpreinte, copieEmpreinte: relie.copieEmpreinte };
+  assert.equal(planifier([recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' })], [apres]).actions[0].type, 'inchange');
+  assert.equal(planifier([recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26', html: '<p>Nouveau</p>' })], [apres]).actions[0].type, 'conflit');
+});

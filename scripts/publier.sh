@@ -22,7 +22,7 @@ rm -rf "$SORTIE"
 mkdir -p "$SORTIE"
 # Tout src/ sauf le processus principal, le pont d’Electron et le client
 # École Directe (inutilisable depuis le navigateur).
-tar -C src --exclude=./main.js --exclude=./preload.js --exclude=./ecole-directe.js -cf - . | tar -C "$SORTIE" -xf -
+tar -C src --exclude=./main.js --exclude=./main-ecole-directe.js --exclude=./preload.js --exclude=./ecole-directe.js -cf - . | tar -C "$SORTIE" -xf -
 cp web/.htaccess "$SORTIE/.htaccess"
 
 OPTIONS=(--exclude "/.user.ini" --exclude "/.infomaniak-maintenance.html" --checksum --verbose)

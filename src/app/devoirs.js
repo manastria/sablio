@@ -27,7 +27,7 @@ export function ligneDevoir(d, { precision = '', droite = '', proche = false }) 
       </label>
       <button type="button" class="devoir-ouvrir" data-ouvrir="${d.id}" title="Afficher le devoir">
         ${pastille(d.matiere)}
-        <span class="texte"><span class="resume">${echapper(d.texte)}</span>${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
+        <span class="texte"><span class="resume">${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
         ${droite ? `<span class="echeance${proche && !d.fait ? ' proche' : ''}">${echapper(droite)}</span>` : ''}
       </button>
     </div>${alerte}</li>`;
@@ -52,6 +52,8 @@ export function afficherDetail(id) {
   if (o?.statut === 'annule') infos.push(['Attention', `cours annulé${o.motif ? ` (${o.motif})` : ''}`]);
   if (o?.statut === 'deplace') infos.push(['Cours déplacé', `prévu ${edt.dateLongue(o.origine.debut)} à ${edt.heureTexte(o.origine.debut)}`]);
   if (!o) infos.push(['Rattaché', 'à une date (pas à un cours)']);
+  if (d.controle) infos.push(['Contrôle', 'annoncé par le professeur']);
+  if (d.origine === 'ecoledirecte') infos.push(['Venu de', 'cahier de textes d’École Directe']);
   if (d.aFaireLe) infos.push(['À faire', edt.quandTexte(d.aFaireLe, n, profil)]);
   remplirListe($('#detail-infos'), infos);
   const fait = $('#detail-fait');

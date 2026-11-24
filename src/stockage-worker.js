@@ -106,18 +106,20 @@ function compter() {
   return db.selectValue('SELECT count(*) FROM devoir WHERE supprime = 0');
 }
 
+function insererDevoir(d) {
+  db.exec({
+    sql: `INSERT INTO devoir (id, matiere, texte, contenu, pour, serie, date_origine, a_faire_le, fait, controle,
+            origine, origine_id, origine_empreinte, copie_empreinte, modifie_le)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    bind: [d.id, d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null,
+      d.fait ? 1 : 0, d.controle ? 1 : null, d.origine ?? null, d.origineId ?? null, d.origineEmpreinte ?? null,
+      d.copieEmpreinte ?? null, Date.now()],
+  });
+}
+
 function inserer(devoirs) {
   db.transaction(() => {
-    for (const d of devoirs) {
-      db.exec({
-        sql: `INSERT INTO devoir (id, matiere, texte, contenu, pour, serie, date_origine, a_faire_le, fait, controle,
-                origine, origine_id, origine_empreinte, copie_empreinte, modifie_le)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        bind: [d.id, d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null,
-          d.fait ? 1 : 0, d.controle ? 1 : null, d.origine ?? null, d.origineId ?? null, d.origineEmpreinte ?? null,
-          d.copieEmpreinte ?? null, Date.now()],
-      });
-    }
+    for (const d of devoirs) insererDevoir(d);
   });
 }
 
@@ -159,6 +161,55 @@ const operations = {
               controle, origine, origine_id AS origineId
        FROM devoir WHERE supprime = 0 ORDER BY pour, rowid`,
     ).map((d) => ({ ...d, controle: Boolean(d.controle) }));
+  },
+
+  // Pour un import : tous les devoirs, supprimés compris (un devoir importé
+  // puis supprimé ne doit pas revenir), avec leurs empreintes.
+  devoirsPourImport() {
+    return db.selectObjects(
+      `SELECT id, matiere, texte, contenu, pour, fait, supprime, origine, origine_id AS origineId,
+              origine_empreinte AS origineEmpreinte, copie_empreinte AS copieEmpreinte
+       FROM devoir`,
+    );
+  },
+
+  // Import validé par l'élève, tout ou rien. Écritures (import-devoirs.js) :
+  //   ajouter   : nouveau devoir ;
+  //   remplacer : le devoir prend la version reçue (« fait » ne se décoche pas) ;
+  //   relier    : un devoir saisi à la main devient le devoir reçu, texte gardé ;
+  //   vu        : version reçue vue mais refusée (conflit, on garde la sienne) ;
+  //   fait      : coché.
+  importerDevoirs({ ecritures }) {
+    const maintenant = Date.now();
+    const compte = {};
+    db.transaction(() => {
+      for (const { op, devoir: d, id } of ecritures) {
+        if (op === 'ajouter') insererDevoir(d);
+        else if (op === 'remplacer') {
+          db.exec({
+            sql: `UPDATE devoir SET matiere = ?, texte = ?, contenu = ?, pour = ?, serie = ?, date_origine = ?,
+                    fait = max(fait, ?), controle = ?, origine = ?, origine_id = ?, origine_empreinte = ?,
+                    copie_empreinte = ?, modifie_le = ? WHERE id = ?`,
+            bind: [d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.fait ? 1 : 0,
+              d.controle ? 1 : null, d.origine, d.origineId, d.origineEmpreinte, d.copieEmpreinte, maintenant, d.id],
+          });
+        } else if (op === 'relier') {
+          db.exec({
+            sql: `UPDATE devoir SET fait = max(fait, ?), controle = ?, origine = ?, origine_id = ?, origine_empreinte = ?,
+                    copie_empreinte = ?, modifie_le = ? WHERE id = ?`,
+            bind: [d.fait ? 1 : 0, d.controle ? 1 : null, d.origine, d.origineId, d.origineEmpreinte, d.copieEmpreinte, maintenant, d.id],
+          });
+        } else if (op === 'vu') {
+          db.exec({ sql: 'UPDATE devoir SET origine_empreinte = ?, modifie_le = ? WHERE id = ?', bind: [d.origineEmpreinte, maintenant, d.id] });
+        } else if (op === 'fait') {
+          db.exec({ sql: 'UPDATE devoir SET fait = 1, modifie_le = ? WHERE id = ?', bind: [maintenant, id] });
+        } else {
+          throw new Error(`écriture inconnue : ${op}`);
+        }
+        compte[op] = (compte[op] ?? 0) + 1;
+      }
+    });
+    return compte;
   },
 
   marquer({ id, fait }) {

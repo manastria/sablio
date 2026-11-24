@@ -100,6 +100,26 @@ export function extraireCours(liste) {
     .sort((a, b) => `${a.date} ${a.debut}`.localeCompare(`${b.date} ${b.debut}`));
 }
 
+const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Tout ce que l'import de devoirs demande, avec un client connecté : les
+// cours de quelques semaines à partir du lundi (pour reconnaître les
+// matières par leurs horaires) et les devoirs à venir.
+export async function recupererPourImport(client, eleveId, { aujourdhui = new Date(), semaines = 4, joursMax = 30 } = {}) {
+  const lundi = new Date(aujourdhui);
+  lundi.setHours(12, 0, 0, 0);
+  lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
+  const fin = new Date(lundi);
+  fin.setDate(lundi.getDate() + 7 * semaines - 1);
+  const cours = extraireCours(await client.emploiDuTemps(eleveId, isoLocal(lundi), isoLocal(fin)));
+  const aVenir = await client.devoirsAVenir(eleveId);
+  const jours = {};
+  for (const date of Object.keys(aVenir ?? {}).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(0, joursMax)) {
+    jours[date] = await client.cahierDuJour(eleveId, date);
+  }
+  return { cours, devoirs: extraireDevoirs(jours) };
+}
+
 // Réponse École Directe : JSON { code, message, data, token }, ou à défaut
 // le code dans l'en-tête x-code.
 async function lireReponse(reponse) {
