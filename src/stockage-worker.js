@@ -109,11 +109,10 @@ function compter() {
 function insererDevoir(d) {
   db.exec({
     sql: `INSERT INTO devoir (id, matiere, texte, contenu, pour, serie, date_origine, a_faire_le, fait, controle,
-            origine, origine_id, origine_empreinte, note, modifie_le)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            origine, origine_id, origine_empreinte, modifie_le)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     bind: [d.id, d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null,
-      d.fait ? 1 : 0, d.controle ? 1 : null, d.origine ?? null, d.origineId ?? null, d.origineEmpreinte ?? null,
-      d.note ?? null, Date.now()],
+      d.fait ? 1 : 0, d.controle ? 1 : null, d.origine ?? null, d.origineId ?? null, d.origineEmpreinte ?? null, Date.now()],
   });
 }
 
@@ -158,7 +157,7 @@ const operations = {
   devoirs() {
     return db.selectObjects(
       `SELECT id, matiere, texte, contenu, pour, fait, serie, date_origine AS dateOrigine, a_faire_le AS aFaireLe,
-              controle, origine, origine_id AS origineId, note
+              controle, origine, origine_id AS origineId
        FROM devoir WHERE supprime = 0 ORDER BY pour, rowid`,
     ).map((d) => ({ ...d, controle: Boolean(d.controle) }));
   },
@@ -175,8 +174,8 @@ const operations = {
 
   // Import, tout ou rien. Écritures (ecrituresImport, import-devoirs.js) :
   //   ajouter   : nouveau devoir ;
-  //   remplacer : la partie venue du service est réécrite ; la note et le
-  //               jour de travail de l'élève restent, « fait » ne se décoche pas ;
+  //   remplacer : la version reçue est réécrite ; le jour de travail reste,
+  //               « fait » ne se décoche pas ;
   //   fait      : coché.
   importerDevoirs({ ecritures }) {
     const maintenant = Date.now();
@@ -312,22 +311,12 @@ const operations = {
     return true;
   },
 
-  // Un devoir importé n'est pas modifiable (lecture seule) : voir annoter.
+  // Un devoir importé (celui du professeur) n'est pas modifiable.
   modifier({ devoir: d }) {
     db.exec({
       sql: `UPDATE devoir SET matiere = ?, texte = ?, contenu = ?, pour = ?, serie = ?, date_origine = ?,
             a_faire_le = ?, modifie_le = ? WHERE id = ? AND origine_id IS NULL`,
       bind: [d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null, Date.now(), d.id],
-    });
-    return true;
-  },
-
-  // Ce que l'élève ajoute à un devoir (importé surtout) : sa note (HTML
-  // nettoyé, null pour l'effacer) et son jour de travail.
-  annoter({ id, note, aFaireLe }) {
-    db.exec({
-      sql: 'UPDATE devoir SET note = ?, a_faire_le = ?, modifie_le = ? WHERE id = ?',
-      bind: [note ?? null, aFaireLe ?? null, Date.now(), id],
     });
     return true;
   },

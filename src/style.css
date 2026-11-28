@@ -1099,7 +1099,7 @@ button.creneau-connu[aria-pressed="true"] { background: var(--accent); border-co
 .ed-devoir .extrait { overflow-wrap: anywhere; }
 .ed-mien { color: var(--texte-doux); font-size: 0.9em; overflow-wrap: anywhere; }
 
-/* Devoir importé (École Directe…) : lecture seule, avec la note de l'élève. */
+/* Devoirs du prof (École Directe…) : en lecture seule, en support de ceux de l'élève. */
 .importe {
   display: inline-flex;
   align-items: center;
@@ -1117,11 +1117,32 @@ button.creneau-connu[aria-pressed="true"] { background: var(--accent); border-co
   white-space: nowrap;
 }
 .importe svg { width: 0.95em; height: 0.95em; }
-.note-eleve { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-size: 0.9em; font-style: italic; }
-.source-devoir { margin: 1rem 0 -0.5rem; color: var(--texte-doux); font-size: 0.9em; }
-.champ .source-devoir { margin: 0; }
+/* Sous le devoir de l'élève : celui du prof, en petit, sur une ligne. */
+.sous-prof {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  margin-top: 0.1rem;
+  color: var(--texte-doux);
+  font-size: 0.85em;
+}
+.sous-prof .controle { margin-right: 0.35em; }
+/* Devoir du prof que l'élève n'a pas noté : en retrait, avec « + Mon devoir ». */
+.devoir.du-prof .resume { color: var(--texte-doux); }
+.devoir-ligne .noter {
+  flex: none;
+  align-self: center;
+  padding: 0.2em 0.6em;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.devoir.fait .noter { display: none; }
+.detail-section { margin: 1rem 0 0.3rem; }
+.detail-section + .detail-contenu { margin-top: 0; }
+.pas-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 1rem 0; color: var(--texte-doux); }
+.bloc-prof + .bloc-prof { margin-top: 0.6rem; }
+.source-devoir { margin: 0 0 0.3rem; color: var(--texte-doux); font-size: 0.9em; }
+.bloc-prof .detail-contenu { margin: 0 0 1rem; }
 .lecture-seule { border: 1px dashed var(--bord); }
-#ajout-source .detail-contenu { margin: 0.3rem 0 0; max-height: 30vh; }
-.detail-note { margin: -0.4rem 0 1rem; }
-.detail-note .etiquette { margin-bottom: 0.3rem; }
-.detail-note .contenu { padding: 0.6rem 1rem; border-left: 4px solid var(--accent); border-radius: 6px; background: var(--surface); line-height: 1.5; }
+.support-prof .detail-contenu { margin: 0.2rem 0 0; max-height: 25vh; font-size: 0.95em; }

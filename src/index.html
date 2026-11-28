@@ -225,7 +225,7 @@
       <h2 id="import-ed-titre">Devoirs d’École Directe</h2>
 
       <div data-etape="connexion" class="formulaire">
-        <p>Sablio lit le cahier de textes et range chaque devoir sur le cours de ton emploi du temps. Ces devoirs restent tels que le professeur les a écrits, mis à jour à chaque fois ; tu peux y ajouter ta note. Les devoirs que tu as notés toi-même ne sont pas touchés.</p>
+        <p>Sablio lit le cahier de textes et range chaque devoir du prof sur le cours de ton emploi du temps, sous celui que tu as noté : tu vérifies d’un coup d’œil. Ceux que tu n’as pas notés apparaissent à part. Tes devoirs ne sont jamais modifiés.</p>
         <p class="vide" id="ed-compte" hidden></p>
         <div class="formulaire" id="ed-identifiants">
           <label>Identifiant École Directe <input id="ed-identifiant" autocomplete="username" spellcheck="false"></label>
@@ -457,11 +457,6 @@
         <p class="erreur" id="ajout-erreur-rendu" hidden>Choisissez le cours où le rendre, ou « Sans cours précis ».</p>
       </fieldset>
       <label id="ajout-champ-matiere">Matière <select id="ajout-matiere"></select></label>
-      <!-- Devoir importé : le texte du professeur, à lire ou copier ; seule la note se modifie. -->
-      <div class="champ" id="ajout-source" hidden>
-        <span class="libelle source-devoir" id="ajout-source-libelle"></span>
-        <div class="contenu detail-contenu lecture-seule" id="ajout-source-contenu"></div>
-      </div>
       <div class="champ">
         <span class="libelle" id="ajout-texte-libelle">Travail</span>
         <div class="barre-outils" role="toolbar" aria-label="Mise en forme">
@@ -475,6 +470,11 @@
         <div id="ajout-texte" class="editeur contenu" contenteditable="true" role="textbox" aria-multiline="true"
           aria-labelledby="ajout-texte-libelle" data-vide="Exercices 4 et 5 p. 82, ou le texte collé depuis l’ENT"></div>
         <p class="erreur" id="ajout-erreur" hidden>Écrivez le travail à faire.</p>
+      </div>
+      <!-- Le devoir du prof pour ce cours (importé), pour vérifier ou copier. -->
+      <div class="champ support-prof" id="ajout-prof" hidden>
+        <span class="libelle">Devoir du prof <span class="facultatif">(pour vérifier)</span></span>
+        <div id="ajout-prof-liste"></div>
       </div>
       <label id="ajout-champ-afaire"><span>À faire le <span class="facultatif">(facultatif)</span></span> <input type="date" id="ajout-afaire"></label>
       <div class="ligne boutons">
@@ -528,11 +528,13 @@
         <p class="detail-echeance" id="detail-echeance"></p>
       </div>
     </div>
-    <p class="source-devoir" id="detail-source" hidden></p>
+    <p class="etiquette detail-section" id="detail-mien-titre" hidden>Mon devoir</p>
     <div class="contenu detail-contenu" id="detail-contenu"></div>
-    <div class="detail-note" id="detail-note" hidden>
-      <p class="etiquette">Ma note</p>
-      <div class="contenu" id="detail-note-contenu"></div>
+    <p class="pas-note" id="detail-pas-note" hidden>Tu n’as pas encore noté ce devoir.
+      <button type="button" class="mise-en-avant" id="detail-noter" data-noter="">+ Mon devoir</button></p>
+    <div id="detail-prof" hidden>
+      <p class="etiquette detail-section">Devoir du prof</p>
+      <div id="detail-prof-liste"></div>
     </div>
     <dl class="detail-infos" id="detail-infos"></dl>
     <div class="ligne boutons">

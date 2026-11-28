@@ -11,16 +11,40 @@ import { rendre } from './rendu.js';
 
 // --- Devoirs ---
 
-// Devoir importé d'un autre service : en lecture seule (texte du professeur,
-// réécrit à chaque import), l'élève n'y ajoute que sa note.
+// Devoirs du professeur, importés d'un autre service : en lecture seule
+// (réécrits à chaque import). Ils viennent en support : sous le devoir de
+// l'élève de la même matière le même jour (`d.prof`, donnees.js), ou seuls
+// s'il ne l'a pas noté, avec « + Mon devoir » pour le noter en un clic.
 export const ORIGINES = { ecoledirecte: { court: 'ED', nom: 'École Directe', de: 'd’École Directe' } };
 export const origineDe = (d) => (d?.origine ? ORIGINES[d.origine] ?? { court: '↓', nom: d.origine, de: `de ${d.origine}` } : null);
 const CADENAS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.3 7.2V5.1a2.7 2.7 0 0 1 5.4 0v2.1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.8" y="7" width="10.4" height="7.6" rx="1.8" fill="currentColor"/></svg>';
 export function etiquetteImporte(d) {
   const o = origineDe(d);
   if (!o) return '';
-  const titre = `Venu ${o.de} : texte du professeur, en lecture seule`;
+  const titre = `Devoir du prof, venu ${o.de} (lecture seule)`;
   return `<span class="importe" role="img" aria-label="${echapper(titre)}" title="${echapper(titre)}">${CADENAS}${echapper(o.court)}</span>`;
+}
+
+// Un devoir du prof en entier, en lecture seule (détail, saisie).
+function blocDevoirProf(p) {
+  const o = origineDe(p);
+  return `<div class="bloc-prof"><p class="source-devoir">${etiquetteImporte(p)}${p.controle ? ' <span class="controle">Contrôle</span>' : ''} Donné sur ${echapper(o.nom)}, en lecture seule</p>
+    <div class="contenu detail-contenu lecture-seule">${nettoyerHtml(p.contenu ?? htmlDepuisTexte(p.texte))}</div></div>`;
+}
+
+// Tous les devoirs, ceux du prof rangés sous ceux de l'élève compris.
+export const trouverDevoir = (id) => etat.devoirs?.find((x) => x.id === id) ?? etat.devoirsImportes.find((x) => x.id === id);
+
+// Devoirs du prof pour une matière et un jour (pour vérifier pendant la saisie).
+const devoirsProfPour = (cle, jour) => (cle && jour ? etat.devoirsImportes.filter((p) => p.matiere.cle === cle && edt.memeJour(p.rendu, jour)) : []);
+
+// Noter son devoir à partir de celui du prof : même cours (ou même jour et matière).
+export function noterMonDevoir(id) {
+  const p = trouverDevoir(id);
+  if (!p) return;
+  $('#detail').close();
+  if (p.seance) ouvrirAjout(null, p.seance);
+  else ouvrirAjout(null, null, { jour: p.rendu, matiere: p.matiere.cle });
 }
 
 // Une ligne de devoir. `precision` : sous le texte ; `droite` : l'échéance.
@@ -32,24 +56,34 @@ export function ligneDevoir(d, { precision = '', droite = '', proche = false }) 
     alerte = `<p class="avertissement">⚠ Le cours de ${echapper(nom)} du ${echapper(edt.dateLongue(o.debut))} est annulé${o.motif ? ` (${echapper(o.motif)})` : ''} : à rendre quand ?
       <button type="button" data-reporter="${d.id}">Reporter au prochain cours de ${echapper(nom)}</button></p>`;
   }
+  // Devoir du prof que l'élève n'a pas noté : seul, avec « + Mon devoir ».
+  // Devoir de l'élève : celui du prof en petit dessous, pour vérifier.
+  const seulDuProf = Boolean(d.origine);
+  const sousLigne = d.prof?.length
+    ? `<span class="sous-prof">${etiquetteImporte(d.prof[0])}${d.prof.some((p) => p.controle) ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.prof.map((p) => p.texte.split('\n').join(' ')).join(' · '))}</span>` : '';
   // La case marque le devoir fait ; le reste de la ligne ouvre le devoir.
-  return `<li class="devoir${d.fait ? ' fait' : ''}"><div class="devoir-ligne" data-css="${couleurs(d.matiere)}">
+  return `<li class="devoir${d.fait ? ' fait' : ''}${seulDuProf ? ' du-prof' : ''}"><div class="devoir-ligne" data-css="${couleurs(d.matiere)}">
       <label class="case" title="Marquer comme fait">
         <input type="checkbox" data-devoir="${d.id}" ${d.fait ? 'checked' : ''} aria-label="Fait : ${echapper(d.texte.split('\n')[0])}">
       </label>
       <button type="button" class="devoir-ouvrir" data-ouvrir="${d.id}" title="Afficher le devoir">
         ${pastille(d.matiere)}
-        <span class="texte"><span class="resume">${etiquetteImporte(d)}${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${d.noteTexte ? `<span class="note-eleve">Ma note : ${echapper(d.noteTexte)}</span>` : ''}${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
+        <span class="texte"><span class="resume">${etiquetteImporte(d)}${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${sousLigne}${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
         ${droite ? `<span class="echeance${proche && !d.fait ? ' proche' : ''}">${echapper(droite)}</span>` : ''}
       </button>
+      ${seulDuProf && !d.fait ? `<button type="button" class="noter" data-noter="${d.id}" title="Noter ce devoir moi-même">+ Mon devoir</button>` : ''}
     </div>${alerte}</li>`;
 }
 
 // --- Détail d'un devoir ---
 
+// Devoir de l'élève : « Mon devoir », puis « Devoir du prof » s'il y en a un.
+// Devoir du prof seul : pas encore noté, « + Mon devoir », puis celui du prof.
 export function afficherDetail(id) {
-  const d = etat.devoirs?.find((x) => x.id === id);
+  let d = trouverDevoir(id);
+  if (d?.rattacheA) d = trouverDevoir(d.rattacheA);
   if (!d) return;
+  id = d.id;
   etat.detail = id;
   const n = maintenant();
   const profil = PROFILS[etat.profil];
@@ -58,22 +92,24 @@ export function afficherDetail(id) {
   $('#detail-titre').textContent = d.matiere.nom;
   const soirs = d.fait ? '' : edt.soirsTexte(d.rendu, n);
   $('#detail-echeance').textContent = [edt.majuscule(edt.echeanceTexte(d.rendu, n, profil)), soirs].filter(Boolean).join(' · ');
-  $('#detail-contenu').innerHTML = nettoyerHtml(d.contenu ?? htmlDepuisTexte(d.texte));
-  // Devoir importé : le texte du professeur en lecture seule, puis la note de l'élève.
-  const origine = origineDe(d);
-  $('#detail-source').hidden = !origine;
-  $('#detail-source').innerHTML = origine ? `${etiquetteImporte(d)} Texte du professeur sur ${echapper(origine.nom)}, en lecture seule : il est mis à jour à chaque import.` : '';
-  $('#detail-contenu').classList.toggle('lecture-seule', Boolean(origine));
-  $('#detail-note').hidden = !d.note;
-  $('#detail-note-contenu').innerHTML = d.note ? nettoyerHtml(d.note) : '';
-  $('#detail-modifier').textContent = !origine ? 'Modifier' : d.note ? 'Modifier ma note' : 'Ajouter une note';
+  const duProf = Boolean(d.origine);
+  const prof = duProf ? [d] : d.prof;
+  $('#detail-mien-titre').hidden = !prof.length;
+  $('#detail-contenu').hidden = duProf;
+  $('#detail-contenu').innerHTML = duProf ? '' : nettoyerHtml(d.contenu ?? htmlDepuisTexte(d.texte));
+  $('#detail-pas-note').hidden = !duProf;
+  $('#detail-noter').dataset.noter = d.id;
+  $('#detail-prof').hidden = !prof.length;
+  $('#detail-prof-liste').innerHTML = prof.map(blocDevoirProf).join('');
+  $('#detail-modifier').hidden = duProf;
+  const origine = origineDe(prof[0]);
   const o = d.seance;
   const infos = [['À rendre', [edt.majuscule(edt.dateLongue(d.rendu)), precisionRendu(d, n)].filter(Boolean).join(', ')]];
   if (o?.statut === 'annule') infos.push(['Attention', `cours annulé${o.motif ? ` (${o.motif})` : ''}`]);
   if (o?.statut === 'deplace') infos.push(['Cours déplacé', `prévu ${edt.dateLongue(o.origine.debut)} à ${edt.heureTexte(o.origine.debut)}`]);
   if (!o) infos.push(['Rattaché', 'à une date (pas à un cours)']);
-  if (d.controle) infos.push(['Contrôle', 'annoncé par le professeur']);
-  if (origine) infos.push(['Venu de', `cahier de textes ${origine.de}`]);
+  if (d.controle || prof.some((p) => p.controle)) infos.push(['Contrôle', 'annoncé par le professeur']);
+  if (origine) infos.push(['Devoir du prof', `cahier de textes ${origine.de}, mis à jour à chaque import`]);
   if (d.aFaireLe) infos.push(['À faire', edt.quandTexte(d.aFaireLe, n, profil)]);
   remplirListe($('#detail-infos'), infos);
   const fait = $('#detail-fait');
@@ -83,8 +119,11 @@ export function afficherDetail(id) {
 }
 
 export async function supprimerDevoir() {
-  const d = etat.devoirs?.find((x) => x.id === etat.detail);
-  if (!d || !confirm(`Supprimer ce devoir ?\n\n${d.matiere.nom} : ${d.texte.split('\n')[0]}`)) return;
+  const d = trouverDevoir(etat.detail);
+  const question = d?.origine
+    ? `Supprimer ce devoir du prof ?\nIl ne reviendra pas aux prochains imports.\n\n${d.matiere.nom} : ${d.texte.split('\n')[0]}`
+    : `Supprimer ce devoir ?${d?.prof.length ? '\nCelui du prof restera, seul.' : ''}\n\n${d?.matiere.nom} : ${d?.texte.split('\n')[0]}`;
+  if (!d || !confirm(question)) return;
   $('#detail').close();
   try {
     await stockage.supprimer(d.id);
@@ -139,13 +178,9 @@ export function seanceChoisie() {
 
 // Sans argument : nouveau devoir. Avec un devoir : modification.
 // Avec une séance (bouton « + » d'un cours) : devoir à rendre à ce cours.
-export function ouvrirAjout(devoir = null, occurrence = null) {
-  if (!etat.devoirs) return;
-  if (origineDe(devoir)) {
-    ouvrirNote(devoir);
-    return;
-  }
-  modeNote(null);
+// `sansCours` { jour, matiere } : à ce jour, sans cours précis, dans cette matière.
+export function ouvrirAjout(devoir = null, occurrence = null, sansCours = null) {
+  if (!etat.devoirs || devoir?.origine) return;
   etat.edition = devoir?.id ?? null;
   const n = maintenant();
   const matiere = $('#ajout-matiere');
@@ -165,6 +200,10 @@ export function ouvrirAjout(devoir = null, occurrence = null) {
   } else if (occurrence) {
     saisie.jour = edt.debutJour(occurrence.debut);
     saisie.seance = cleSeance(occurrence);
+  } else if (sansCours) {
+    matiere.value = sansCours.matiere;
+    saisie.jour = edt.debutJour(sansCours.jour);
+    saisie.seance = 'date';
   } else if (etat.vue === 'jour' && etat.jour && edt.ecartJours(n, etat.jour) > 0
     && edt.coursDuJour(etat.jour, edt.estEcole).length) {
     // Vue Jour sur un jour à venir : on propose ce jour ; reste à choisir le cours.
@@ -188,6 +227,7 @@ export function ouvrirAjout(devoir = null, occurrence = null) {
   $('#ajout-valider').textContent = devoir ? 'Enregistrer' : 'Ajouter';
   remplirJours();
   remplirSeances();
+  majSupportProf();
   const dialogue = $('#ajout');
   dialogue.returnValue = '';
   dialogue.showModal();
@@ -202,40 +242,6 @@ export function ouvrirAjout(devoir = null, occurrence = null) {
   plage.collapse(false);
   getSelection().removeAllRanges();
   getSelection().addRange(plage);
-}
-
-// Devoir importé : même fenêtre, mais le texte du professeur est seulement
-// affiché (on peut le copier) ; on écrit sa note et son jour de travail.
-// `devoir` null : retour à la saisie normale.
-function modeNote(devoir) {
-  const origine = origineDe(devoir);
-  $('#ajout-rendu').hidden = Boolean(origine);
-  $('#ajout-source').hidden = !origine;
-  $('#ajout-texte-libelle').textContent = origine ? 'Ma note' : 'Travail';
-  $('#ajout-texte').dataset.vide = origine
-    ? 'Une précision, ce que tu as déjà fait, une question pour le professeur…'
-    : 'Exercices 4 et 5 p. 82, ou le texte collé depuis l’ENT';
-  if (!origine) return;
-  $('#ajout-champ-matiere').hidden = true;
-  $('#ajout-source-libelle').innerHTML = `${etiquetteImporte(devoir)} ${echapper(devoir.matiere.nom)} · donné par le professeur sur ${echapper(origine.nom)}`;
-  $('#ajout-source-contenu').innerHTML = nettoyerHtml(devoir.contenu ?? htmlDepuisTexte(devoir.texte));
-}
-
-function ouvrirNote(devoir) {
-  etat.edition = devoir.id;
-  modeNote(devoir);
-  const editeur = $('#ajout-texte');
-  editeur.innerHTML = devoir.note ? nettoyerHtml(devoir.note) : '';
-  $('#ajout-erreur').hidden = true;
-  $('#ajout-erreur-rendu').hidden = true;
-  $('#ajout-afaire').value = devoir.aFaireLe ? edt.isoLocal(devoir.aFaireLe) : '';
-  $('#ajout-champ-afaire').hidden = !etat.reglages.aFaireLe && !devoir.aFaireLe;
-  $('#ajout-titre').textContent = devoir.note ? 'Modifier ma note' : 'Ajouter une note';
-  $('#ajout-valider').textContent = 'Enregistrer';
-  const dialogue = $('#ajout');
-  dialogue.returnValue = '';
-  dialogue.showModal();
-  editeur.focus();
 }
 
 export const devoirEnEdition = () => (etat.edition ? etat.devoirs?.find((d) => d.id === etat.edition) : null);
@@ -305,6 +311,16 @@ export function majMatiere() {
   const o = seanceChoisie();
   $('#ajout-champ-matiere').hidden = o?.nature === 'ecole';
   if (o?.nature === 'ecole') $('#ajout-matiere').value = o.cle;
+  majSupportProf();
+}
+
+// Sous « Mon devoir », celui du prof pour ce cours : de quoi vérifier ce
+// qu'on a noté, ou en copier un morceau. Rien tant que le cours n'est pas choisi.
+export function majSupportProf() {
+  const prof = saisie.seance ? devoirsProfPour($('#ajout-matiere').value, saisie.jour) : [];
+  $('#ajout-prof').hidden = !prof.length;
+  $('#ajout-prof-liste').innerHTML = prof.map(blocDevoirProf).join('');
+  $('#ajout-texte-libelle').textContent = prof.length ? 'Mon devoir' : 'Travail';
 }
 
 // Nouveau jour : on présélectionne le cours de la matière en cours, s'il y en a un.
@@ -318,28 +334,7 @@ export function choisirJourSaisie(jour) {
   remplirSeances();
 }
 
-// La note d'un devoir importé (vide : effacée) et son jour de travail.
-async function enregistrerNote(id) {
-  const html = nettoyerHtml($('#ajout-texte').innerHTML);
-  const note = texteBrut(html) ? html : null;
-  const aFaireLe = (!$('#ajout-champ-afaire').hidden && $('#ajout-afaire').value) || null;
-  try {
-    await stockage.annoter(id, { note, aFaireLe });
-    await chargerDevoirs();
-    planifierSauvegarde();
-    journaliser(`Note ${note ? 'enregistrée' : 'effacée'} sur un devoir importé`);
-    afficherDetail(id);
-  } catch (e) {
-    journaliser(`Note : échec (${e.message})`);
-  }
-}
-
 export async function enregistrerAjout() {
-  const edite = devoirEnEdition();
-  if (origineDe(edite)) {
-    etat.edition = null;
-    return enregistrerNote(edite.id);
-  }
   const o = seanceChoisie();
   const serie = o?.serie ?? null;
   const dateOrigine = o?.dateOrigine ?? null;
@@ -412,11 +407,6 @@ export let ajoutEnCours = Promise.resolve();
 $('#ajout form').addEventListener('submit', (e) => {
   if (e.submitter?.value !== 'ok') {
     etat.edition = null;
-    return;
-  }
-  // Note d'un devoir importé : pas de cours à choisir, et elle peut être vide.
-  if (origineDe(devoirEnEdition())) {
-    ajoutEnCours = enregistrerAjout();
     return;
   }
   if (!saisie.seance) {

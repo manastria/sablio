@@ -8,7 +8,7 @@ import { codeSecours, lisible } from '../secours.js';
 import { actions } from './actions.js';
 import { evenementEnCours, majChampsEvenement, ouvrirEvenement, supprimerEvenementEdite } from './agenda.js';
 import { $, etat, journaliser, maintenant } from './commun.js';
-import { afficherDetail, ajoutEnCours, cleSeance, ouvrirAjout, reporter, saisie } from './devoirs.js';
+import { afficherDetail, ajoutEnCours, cleSeance, ouvrirAjout, reporter, saisie, trouverDevoir } from './devoirs.js';
 import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
 import { actionsDonnees, chargerDevoirs, preparerDemo, rafraichirDemoPerimee, rechargerTout, stockage } from './donnees.js';
 import { exportEmploiDuTemps, importEnCours, proposerImport, viderEmploiDuTemps } from './echange.js';
@@ -415,7 +415,8 @@ async function edRepondre() {
     : `matières : ÉCHEC (étape ${e}, ${$('#ed-erreur').textContent})`);
 }
 
-const devoirEd = (id) => etat.devoirs.find((d) => d.id === `ed-${id}`);
+const devoirEd = (id) => trouverDevoir(`ed-${id}`);
+const visible = (id) => etat.devoirs.some((d) => d.id === id);
 
 // Matières validées : l'import se fait sans autre question (lecture seule).
 async function edMatieres() {
@@ -426,40 +427,52 @@ async function edMatieres() {
   essaiEd.notes.push(`import ${e === 'fin' ? 'direct' : `NON fait (étape ${e})`} : ${r.nouveau ?? 0} nouveaux, ${r.sansMatiere ?? 0} ignoré, ${r.sansCours ?? 0} sans cours${attendu ? '' : ' (attendu 5, 1, 1 : ÉCHEC)'}`);
   const maths = devoirEd(9001);
   const svt = devoirEd(9004);
-  const ok = maths?.controle && maths.seance && maths.origine === 'ecoledirecte' && svt && !svt.seance && devoirEd(9005)?.fait && !devoirEd(9006);
-  essaiEd.notes.push(`devoirs importés : ${ok ? 'contrôle, rattachement et « fait » repris' : 'ÉCHEC (contrôle, rattachement ou fait)'}`);
-  // Le devoir d'anglais saisi à la main reste à part, intact ; le reçu est ajouté à côté.
+  const ok = maths?.controle && maths.seance && maths.origine === 'ecoledirecte' && visible(maths.id) && svt && !svt.seance && devoirEd(9005)?.fait && !devoirEd(9006);
+  essaiEd.notes.push(`devoirs du prof : ${ok ? 'contrôle, rattachement et « fait » repris, affichés seuls' : 'ÉCHEC (contrôle, rattachement, fait ou affichage)'}`);
+  // Le devoir d'anglais noté par l'élève reste le sien ; celui du prof se range dessous.
   if (essaiEd.manuel) {
     const manuel = etat.devoirs.find((d) => d.id === essaiEd.manuel.id);
-    const aCote = importEd.plan.actions.find((a) => String(a.recu.origineId) === '9003')?.aCote?.length === 1;
-    const intact = manuel && manuel.texte === essaiEd.manuel.texte && !manuel.origine && devoirEd(9003) && aCote;
-    essaiEd.notes.push(`devoir saisi à la main pour le même cours : ${intact ? 'gardé à part, signalé dans le bilan' : 'ÉCHEC (fusionné, modifié ou non signalé)'}`);
+    const range = manuel && manuel.texte === essaiEd.manuel.texte && !manuel.origine && manuel.prof.map((p) => p.id).join() === 'ed-9003' && !visible('ed-9003');
+    const signale = /Tu l’avais noté/.test($('#ed-revue').textContent);
+    essaiEd.notes.push(`devoir déjà noté par l’élève : ${range && signale ? 'intact, celui du prof rangé dessous, signalé dans le bilan' : 'ÉCHEC (modifié, pas rangé ou non signalé)'}`);
   }
 }
 
-// La note de l'élève sur un devoir importé : fenêtre en lecture seule + note.
-async function edNote() {
+// Devoir du prof pas noté : « + Mon devoir » ouvre la saisie sur ce cours,
+// avec le devoir du prof dessous pour vérifier.
+async function edNoter() {
   $('#import-ed').close();
   afficherDetail('ed-9002');
-  const bouton = $('#detail-modifier').textContent;
-  actions['modifier-devoir']();
-  const enNote = $('#ajout').open && !$('#ajout-source').hidden && $('#ajout-rendu').hidden && /roman/.test($('#ajout-source-contenu').textContent);
-  essaiEd.notes.push(`note : bouton « ${bouton} », fenêtre ${enNote ? 'texte du professeur en lecture seule + note' : 'NORMALE (ÉCHEC)'}`);
-  $('#ajout-texte').innerHTML = '<p>Chapitre 4 déjà lu dans le car, il reste <strong>p. 52 à 58</strong>.</p>';
+  const pasNote = !$('#detail-pas-note').hidden && $('#detail-contenu').hidden && !$('#detail-prof').hidden && $('#detail-modifier').hidden;
+  $('#detail-noter').click();
+  const p = devoirEd(9002);
+  const support = $('#ajout').open && saisie.seance === cleSeance(p.seance) && !$('#ajout-prof').hidden && /roman/.test($('#ajout-prof').textContent)
+    && $('#ajout-texte-libelle').textContent === 'Mon devoir';
+  essaiEd.notes.push(`devoir du prof pas noté : ${pasNote ? 'détail « pas encore noté »' : 'détail ÉCHEC'}, saisie ${support ? 'sur son cours, devoir du prof dessous' : 'ÉCHEC (cours ou support)'}`);
+  $('#ajout-texte').innerHTML = '<p>Roman : lire le chapitre 4 (p. 41 à 58)</p>';
 }
 
-async function edNoteEnregistrer() {
+async function edNoterEnregistrer() {
   $('#ajout form').requestSubmit($('#ajout-valider'));
   await ajoutEnCours;
-  let d = devoirEd(9002);
-  const texte = d?.texte;
-  // Le stockage refuse de modifier le texte d'un devoir importé.
-  await stockage.modifier({ id: d.id, matiere: d.matiere.cle, texte: 'changé à la main', contenu: null, pour: edt.isoLocal(d.pour), serie: d.serie, dateOrigine: d.dateOrigine });
+  const mien = etat.devoirs.find((d) => d.texte.startsWith('Roman : lire'));
+  const range = mien && !mien.origine && mien.prof.map((p) => p.id).join() === 'ed-9002' && !visible('ed-9002');
+  // Le stockage refuse de modifier un devoir du prof.
+  const p = devoirEd(9002);
+  await stockage.modifier({ id: p.id, matiere: p.matiere.cle, texte: 'changé à la main', contenu: null, pour: edt.isoLocal(p.pour), serie: p.serie, dateOrigine: p.dateOrigine });
   await chargerDevoirs();
-  d = devoirEd(9002);
-  const ok = /p\. 52 à 58/.test(d?.noteTexte ?? '') && d.texte === texte && $('#detail').open && !$('#detail-note').hidden;
-  essaiEd.notes.push(`note ${ok ? 'enregistrée, texte du professeur intact' : `ÉCHEC (note « ${d?.noteTexte} », texte « ${d?.texte} »)`}`);
-  afficherDetail(d.id);
+  const intact = devoirEd(9002)?.texte === p.texte;
+  // « Fait » sur le sien coche aussi celui du prof rangé dessous.
+  afficherDetail(mien?.id);
+  const fait = $('#detail-fait');
+  fait.checked = true;
+  fait.dispatchEvent(new Event('change', { bubbles: true }));
+  const suit = devoirEd(9002)?.fait;
+  fait.checked = false;
+  fait.dispatchEvent(new Event('change', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 200));
+  essaiEd.notes.push(`mon devoir ${range ? 'enregistré, celui du prof rangé dessous' : 'ÉCHEC (pas rangé)'} ; devoir du prof ${intact ? 'non modifiable' : 'MODIFIÉ (ÉCHEC)'} ; « fait » ${suit && !devoirEd(9002)?.fait ? 'suivi' : 'NON suivi'}`);
+  afficherDetail(mien?.id);
 }
 
 async function edReimporter() {
@@ -479,13 +492,14 @@ async function edReimporter() {
   essaiEd.notes.push(`second import : ${rien ? 'sans question, rien de nouveau' : `ÉCHEC (étape ${e}, ${$('#ed-fin').textContent})`}`);
   $('#import-ed').close();
 
-  // Le professeur modifie un devoir : réécrit sans question, la note de l'élève reste.
+  // Le prof modifie un devoir : le sien est réécrit sans question, celui de l'élève ne change pas.
   essaiEd.devoirs = essaiEd.devoirs.map((d) => (d.id === 9002 ? { ...d, html: '<p>Lire la suite du roman : chapitres 4 et 5</p>' } : d));
   await window.sablio.ecoleDirecte.essai({ devoirs: essaiEd.devoirs });
   e = await reimporter();
   const d = devoirEd(9002);
-  const ok = e === 'fin' && importEd.termine?.remplacer === 1 && /chapitres 4 et 5/.test(d?.texte ?? '') && /p\. 52 à 58/.test(d?.noteTexte ?? '');
-  essaiEd.notes.push(`modifié par le professeur : ${ok ? 'réécrit sans question, note gardée' : `ÉCHEC (${e}, « ${d?.texte} », note « ${d?.noteTexte} »)`}`);
+  const mien = d && trouverDevoir(d.rattacheA);
+  const ok = e === 'fin' && importEd.termine?.remplacer === 1 && /chapitres 4 et 5/.test(d?.texte ?? '') && mien?.texte === 'Roman : lire le chapitre 4 (p. 41 à 58)';
+  essaiEd.notes.push(`modifié par le prof : ${ok ? 'réécrit sans question, devoir de l’élève intact' : `ÉCHEC (${e}, « ${d?.texte} », mien « ${mien?.texte} »)`}`);
   $('#import-ed').close();
   journaliser(`Essai École Directe : ${essaiEd.notes.join(' ; ')}`);
 }
@@ -545,7 +559,7 @@ window.sablioEssais = {
   edConnecter,
   edRepondre,
   edMatieres,
-  edNote,
-  edNoteEnregistrer,
+  edNoter,
+  edNoterEnregistrer,
   edReimporter,
 };

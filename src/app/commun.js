@@ -39,6 +39,7 @@ export const etat = {
   vue: 'maintenant', // l'accueil est toujours « Maintenant / Ensuite »
   jour: null, // jour affiché par la vue Jour
   devoirs: null, // chargés depuis la base (null tant qu'elle n'est pas ouverte)
+  devoirsImportes: [], // ceux du professeur (École Directe), en lecture seule
   versionDevoirs: 0,
   discret: false, // mode discret actif à cet instant (recalculé à chaque rendu)
   reglages: {

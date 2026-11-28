@@ -183,3 +183,15 @@ test('devoir sans texte : un texte de repli, pas de contenu vide', () => {
   const { devoir } = planifier([recu({ html: '<p>&nbsp;</p>' })]).actions[0];
   assert.deepEqual([devoir.texte, devoir.contenu], ['Voir le cahier de textes', null]);
 });
+
+test('devoir du professeur rangé sous celui de l’élève (même matière, même jour), sinon seul', () => {
+  const r = imp.rapprocherDevoirs([
+    { id: 'm1', matiere: 'an', jour: '2026-11-26' },
+    { id: 'm2', matiere: 'an', jour: '2026-11-26' },
+    { id: 'ed-7', origine: 'ecoledirecte', matiere: 'an', jour: '2026-11-26' },
+    { id: 'ed-8', origine: 'ecoledirecte', matiere: 'an', jour: '2026-11-26' },
+    { id: 'ed-9', origine: 'ecoledirecte', matiere: 'an', jour: '2026-11-27' },
+    { id: 'ed-10', origine: 'ecoledirecte', matiere: 'ma', jour: '2026-11-26' },
+  ]);
+  assert.deepEqual([...r], [['ed-7', 'm1'], ['ed-8', 'm1']]);
+});

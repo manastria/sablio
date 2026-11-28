@@ -5,12 +5,13 @@
 // jour-là dans Sablio, comme un devoir saisi à la main. S'il n'y en a pas, le
 // devoir garde sa date et le signale.
 //
-// Un devoir importé est en lecture seule : son texte, sa matière, sa date et
-// « contrôle » sont ceux du service, réécrits sans rien demander quand le
-// professeur les change. L'élève n'y ajoute que sa note (colonne `note`), son
-// jour de travail et « fait », que l'import ne touche jamais (« fait » coché
-// là-bas se coche ici, sans se décocher). Les devoirs saisis par l'élève
-// restent à part : l'import ne les fusionne pas.
+// Deux sortes de devoirs : ceux de l'élève (il les note et les modifie) et
+// ceux du professeur, importés, en lecture seule : texte, matière, date et
+// « contrôle » réécrits sans rien demander quand le professeur les change
+// (« fait » coché là-bas se coche ici, sans se décocher). L'import ne touche
+// jamais aux devoirs de l'élève. À l'affichage, le devoir du professeur se
+// range sous celui de l'élève de la même matière le même jour, comme support
+// pour vérifier (rapprocherDevoirs) ; sinon il apparaît seul.
 //
 // Rien n'est écrit ici : planifierImport() dit ce qu'il faut faire de chaque
 // devoir, ecrituresImport() le traduit pour le stockage. Logique pure, sans
@@ -129,7 +130,7 @@ export function rattacher(cle, pour, coursSablio) {
 //              cours ; `aCote` : devoirs saisis par l'élève pour la même
 //              matière le même jour (pour information, rien n'est fusionné) ;
 //   modifie  : changé dans le service (ou matière associée autrement) : la
-//              copie de Sablio est réécrite (`devoir`), note et « fait » gardés ;
+//              copie de Sablio est réécrite (`devoir`), « fait » gardé ;
 //   fait     : seulement coché dans le service : à cocher dans Sablio ;
 //   inchange, supprime (supprimé dans Sablio : ignoré), sansMatiere (à associer).
 export function planifierImport({
@@ -184,8 +185,8 @@ export function planifierImport({
 
 // --- Écritures pour le stockage (sans question à l'élève) ---
 //   ajouter   : nouveau devoir ;
-//   remplacer : la partie venue du service est réécrite (pas la note, ni le
-//               jour de travail ; « fait » ne se décoche pas) ;
+//   remplacer : la version reçue est réécrite (« fait » ne se décoche pas,
+//               le jour de travail reste) ;
 //   fait      : coché.
 export function ecrituresImport(actions) {
   const ecritures = [];
@@ -195,4 +196,25 @@ export function ecrituresImport(actions) {
     else if (a.type === 'fait') ecritures.push({ op: 'fait', id: a.existant.id });
   }
   return ecritures;
+}
+
+// --- Devoirs du professeur rangés sous ceux de l'élève ---
+
+// `devoirs` : [{ id, origine, matiere (clé), jour (« AAAA-MM-JJ », jour de
+// rendu) }]. Chaque devoir importé va sous le premier devoir de l'élève de la
+// même matière le même jour (plusieurs peuvent aller sous le même).
+// Renvoie Map(id du devoir importé → id du devoir de l'élève) ; un devoir
+// importé absent de la Map s'affiche seul.
+export function rapprocherDevoirs(devoirs) {
+  const eleve = new Map();
+  for (const d of devoirs) {
+    const cle = `${d.matiere}|${d.jour}`;
+    if (!d.origine && !eleve.has(cle)) eleve.set(cle, d.id);
+  }
+  const rattaches = new Map();
+  for (const d of devoirs) {
+    const cible = d.origine ? eleve.get(`${d.matiere}|${d.jour}`) : null;
+    if (cible) rattaches.set(d.id, cible);
+  }
+  return rattaches;
 }

@@ -77,17 +77,16 @@ test('une base de la version 9 : les devoirs reliés redeviennent ceux de l’é
   inserer.run('x', 'hg', 'Saisi à la main', 0, 0, null, null, null, null, null);
   ouvrir(db);
   assert.equal(version(db), VERSION);
-  const lignes = Object.fromEntries(db.prepare('SELECT id, texte, fait, controle, origine, origine_id, origine_empreinte, note FROM devoir').all()
+  const lignes = Object.fromEntries(db.prepare('SELECT id, texte, fait, controle, origine, origine_id, origine_empreinte FROM devoir').all()
     .map((d) => [d.id, { ...d }]));
   // Relié : il redevient un devoir saisi à la main (texte et « fait » gardés).
-  assert.deepEqual(lignes.m1, { id: 'm1', texte: 'workbook p. 12', fait: 1, controle: null, origine: null, origine_id: null, origine_empreinte: null, note: null });
+  assert.deepEqual(lignes.m1, { id: 'm1', texte: 'workbook p. 12', fait: 1, controle: null, origine: null, origine_id: null, origine_empreinte: null });
   // Relié puis supprimé : il garde son lien, le devoir reçu ne revient pas.
   assert.equal(lignes.m2.origine_id, '8');
   // Importé : gardé, empreinte effacée pour être réécrit au prochain import.
   assert.deepEqual([lignes['ed-9'].origine_id, lignes['ed-9'].origine_empreinte, lignes['ed-9'].controle], ['9', null, 1]);
   assert.equal(lignes.x.texte, 'Saisi à la main');
   const colonnes = db.prepare("SELECT name FROM pragma_table_info('devoir')").all().map((x) => x.name);
-  assert.ok(colonnes.includes('note'));
   assert.ok(!colonnes.includes('copie_empreinte'));
 });
 

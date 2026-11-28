@@ -1,7 +1,8 @@
 // Devoirs d'École Directe (version Windows seulement) : la page demande au
 // processus principal de se connecter (main-ecole-directe.js), propose les
 // correspondances de matières, puis écrit sans autre question (les devoirs
-// importés sont en lecture seule) et montre ce qui a changé.
+// du prof sont en lecture seule, ceux de l'élève ne sont pas touchés) et
+// montre ce qui a changé.
 // La logique est dans import-devoirs.js ; ici, la fenêtre #import-ed.
 
 import { nettoyerHtml, texteBrut } from '../contenu.js';
@@ -162,8 +163,8 @@ async function validerMatieres() {
 // --- Import et bilan ---
 
 const GROUPES_BILAN = [
-  ['nouveau', 'Nouveaux devoirs'],
-  ['modifie', 'Mis à jour (modifiés par le professeur)'],
+  ['nouveau', 'Nouveaux devoirs du prof'],
+  ['modifie', 'Modifiés par le prof'],
   ['fait', 'Cochés comme faits sur École Directe'],
 ];
 const extrait = (texte, n = 160) => (texte.length > n ? `${texte.slice(0, n - 1).trimEnd()}…` : texte);
@@ -176,9 +177,10 @@ function carteDevoir(a) {
     a.sansCours ? `pas de cours de ${echapper(cat.nom)} ce jour-là dans ton emploi du temps` : '',
   ].filter(Boolean).join(' · ');
   const texte = a.devoir?.texte ?? a.existant?.texte ?? '';
-  // Rien n'est fusionné : on rappelle seulement ce que l'élève avait noté lui-même.
-  const aCote = a.aCote?.length
-    ? `<span class="ed-mien">Tu avais aussi noté : ${a.aCote.map((d) => `« ${echapper(extrait(d.texte, 80))} »`).join(', ')} (gardé tel quel)</span>` : '';
+  // Pour vérifier : ce que l'élève avait noté pour ce cours (rien n'est fusionné).
+  const aCote = a.type !== 'nouveau' ? ''
+    : a.aCote?.length ? `<span class="ed-mien">✓ Tu l’avais noté : ${a.aCote.map((d) => `« ${echapper(extrait(d.texte, 80))} »`).join(', ')}</span>`
+      : '<span class="ed-mien">Pas encore noté par toi</span>';
   return `${pastille(cat)}<span class="texte"><span><strong>${echapper(cat.nom)}</strong> · pour ${echapper(jourTexte(a.recu.pour))}</span>
       <span class="extrait">${echapper(extrait(texte))}</span>${precisions ? `<span class="precision">${precisions}</span>` : ''}${aCote}</span>`;
 }

@@ -3,7 +3,7 @@
 import * as edt from '../emploi-du-temps.js';
 import { ouvrirEvenement, supprimerEvenementEdite } from './agenda.js';
 import { $, MINUTE, ecrirePreference, etat, horloge, journaliser, maintenant } from './commun.js';
-import { afficherDetail, choisirJourSaisie, majMatiere, ouvrirAjout, reporter, saisie, supprimerDevoir } from './devoirs.js';
+import { afficherDetail, choisirJourSaisie, majMatiere, majSupportProf, noterMonDevoir, ouvrirAjout, reporter, saisie, supprimerDevoir } from './devoirs.js';
 import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
 import { planifierSauvegarde, stockage } from './donnees.js';
 import { exporterEmploiDuTemps, importerEmploiDuTemps, nommerEleve, viderEmploiDuTemps } from './echange.js';
@@ -114,6 +114,11 @@ document.addEventListener('click', (e) => {
     reporter(reporterBouton.dataset.reporter);
     return;
   }
+  const noter = e.target.closest('[data-noter]');
+  if (noter) {
+    noterMonDevoir(noter.dataset.noter);
+    return;
+  }
   const plus = e.target.closest('[data-ajouter-seance]');
   if (plus) {
     const [, serie, dateOrigine] = plus.dataset.ajouterSeance.split('|');
@@ -166,11 +171,14 @@ document.addEventListener('change', (e) => {
     const id = cible.dataset.devoir;
     const devoir = etat.devoirs?.find((d) => d.id === id);
     if (!devoir) return;
-    // L'écran change tout de suite ; l'enregistrement suit.
-    devoir.fait = cible.checked;
+    // L'écran change tout de suite ; l'enregistrement suit. Le devoir du
+    // prof rangé dessous suit (sinon il réapparaîtrait seul, pas fait, si
+    // l'élève supprimait le sien).
+    const lies = [devoir, ...devoir.prof];
+    for (const d of lies) d.fait = cible.checked;
     etat.versionDevoirs += 1;
     rendre();
-    stockage.marquer(id, devoir.fait)
+    Promise.all(lies.map((d) => stockage.marquer(d.id, d.fait)))
       .then(planifierSauvegarde)
       .catch((erreur) => journaliser(`Enregistrement : échec (${erreur.message})`));
   } else if (cible.matches('[data-sac]')) {
@@ -200,6 +208,8 @@ document.addEventListener('change', (e) => {
     majChampsSerie();
   } else if (cible.name === 'seance-statut') {
     majChampsSeance();
+  } else if (cible.id === 'ajout-matiere') {
+    majSupportProf();
   } else if (cible.name === 'rendu-seance') {
     saisie.seance = cible.value;
     $('#ajout-erreur-rendu').hidden = true;
