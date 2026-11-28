@@ -20,9 +20,9 @@ npm test --silent
 
 rm -rf "$SORTIE"
 mkdir -p "$SORTIE"
-# Tout src/ sauf le processus principal, le pont d’Electron et le client
-# École Directe (inutilisable depuis le navigateur).
-tar -C src --exclude=./main.js --exclude=./main-ecole-directe.js --exclude=./preload.js --exclude=./ecole-directe.js -cf - . | tar -C "$SORTIE" -xf -
+# Tout src/ sauf le processus principal, le pont d’Electron, le client
+# École Directe (inutilisable depuis le navigateur) et l’icône Windows.
+tar -C src --exclude=./main.js --exclude=./main-ecole-directe.js --exclude=./preload.js --exclude=./ecole-directe.js --exclude=./icones/sablio.ico -cf - . | tar -C "$SORTIE" -xf -
 cp web/.htaccess "$SORTIE/.htaccess"
 cp web/robots.txt "$SORTIE/robots.txt"
 # Plan du site pour les moteurs de recherche : l'application et le guide,

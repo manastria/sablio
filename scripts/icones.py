@@ -68,6 +68,11 @@ def main() -> None:
     dessiner(512, marge=0.22, arrondi=0).save(SORTIE / "icone-maskable-512.png")
     # En 32 px, l'onglet : le sablier occupe presque tout, sans le filet.
     dessiner(32, marge=0.04, arrondi=0.22, filet=False).save(SORTIE / "favicon.png")
+    # Windows (version Electron : fenêtre, barre des tâches, exécutable) : un
+    # .ico dessiné à chaque taille, net même en 16 px. Pas publié sur le web.
+    tailles = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+    images = [dessiner(t, marge=0.04 if t <= 48 else 0.08, arrondi=0.22, filet=t >= 48) for t in tailles]
+    images[-1].save(SORTIE / "sablio.ico", sizes=[(t, t) for t in tailles], append_images=images[:-1])
     print(f"Icônes écrites dans {SORTIE}")
 
 

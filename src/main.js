@@ -47,6 +47,9 @@ function creerFenetre() {
     minHeight: 240,
     show: false,
     title: 'Sablio – prototype',
+    // Icône de la fenêtre et du bouton de la barre des tâches (sinon celle
+    // d'Electron). Windows : le .ico, net à toutes les tailles.
+    icon: path.join(__dirname, 'icones', process.platform === 'win32' ? 'sablio.ico' : 'icone-512.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#141416' : '#f6f4ef',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
