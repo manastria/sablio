@@ -40,6 +40,7 @@ export const etat = {
   jour: null, // jour affiché par la vue Jour
   devoirs: null, // chargés depuis la base (null tant qu'elle n'est pas ouverte)
   devoirsImportes: [], // ceux du professeur (École Directe), en lecture seule
+  tousDevoirs: [], // affichés ou rangés sous un autre
   versionDevoirs: 0,
   discret: false, // mode discret actif à cet instant (recalculé à chaque rendu)
   reglages: {
@@ -47,6 +48,10 @@ export const etat = {
     aFaireLe: lirePreference('sablio-a-faire-le', '1') === '1',
     // Le sac se prépare la veille au soir, ou le matin même.
     sac: lirePreference('sablio-sac-moment', 'veille') === 'matin' ? 'matin' : 'veille',
+    // Devoirs de l'ENT (École Directe) : « support » (l'élève note les siens,
+    // ceux du prof servent à vérifier) ou « premier » (élève non autonome :
+    // ceux du prof d'abord, l'élève complète).
+    devoirsEnt: lirePreference('sablio-devoirs-ent', 'support') === 'premier' ? 'premier' : 'support',
   },
   rappels: new Set(),
   journal: [],

@@ -148,6 +148,8 @@ export function basculerPanneau(nom) {
     $('#discret-mode').value = etat.reglages.discret;
     $('#reglage-afaire').checked = etat.reglages.aFaireLe;
     $('#reglage-sac').value = etat.reglages.sac;
+    $('#reglage-ligne-ent').hidden = !window.sablio?.ecoleDirecte;
+    $('#reglage-ent').value = etat.reglages.devoirsEnt;
     majListeSauvegardes().then(afficherDonnees);
   } else if (nom === 'apropos') {
     $('#apropos-version').textContent = `version ${VERSION} (${new Date(DATE_VERSION).toLocaleDateString('fr-FR')})`;

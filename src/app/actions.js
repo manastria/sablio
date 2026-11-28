@@ -3,7 +3,7 @@
 import * as edt from '../emploi-du-temps.js';
 import { ouvrirEvenement, supprimerEvenementEdite } from './agenda.js';
 import { $, MINUTE, ecrirePreference, etat, horloge, journaliser, maintenant } from './commun.js';
-import { afficherDetail, choisirJourSaisie, majMatiere, majSupportProf, noterMonDevoir, ouvrirAjout, reporter, saisie, supprimerDevoir } from './devoirs.js';
+import { afficherDetail, changerDevoirsEnt, choisirJourSaisie, majMatiere, majSupportProf, noterMonDevoir, ouvrirAjout, reporter, saisie, supprimerDevoir } from './devoirs.js';
 import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
 import { planifierSauvegarde, stockage } from './donnees.js';
 import { exporterEmploiDuTemps, importerEmploiDuTemps, nommerEleve, viderEmploiDuTemps } from './echange.js';
@@ -174,7 +174,7 @@ document.addEventListener('change', (e) => {
     // L'écran change tout de suite ; l'enregistrement suit. Le devoir du
     // prof rangé dessous suit (sinon il réapparaîtrait seul, pas fait, si
     // l'élève supprimait le sien).
-    const lies = [devoir, ...devoir.prof];
+    const lies = [devoir, ...devoir.prof, ...(devoir.mien ? [devoir.mien] : [])];
     for (const d of lies) d.fait = cible.checked;
     etat.versionDevoirs += 1;
     rendre();
@@ -197,6 +197,8 @@ document.addEventListener('change', (e) => {
     etat.reglages.sac = cible.value === 'matin' ? 'matin' : 'veille';
     ecrirePreference('sablio-sac-moment', etat.reglages.sac);
     rendre(true);
+  } else if (cible.id === 'reglage-ent') {
+    changerDevoirsEnt(cible.value);
   } else if (cible.id === 'reglage-afaire') {
     etat.reglages.aFaireLe = cible.checked;
     ecrirePreference('sablio-a-faire-le', cible.checked ? '1' : '0');

@@ -8,7 +8,7 @@ import { codeSecours, lisible } from '../secours.js';
 import { actions } from './actions.js';
 import { evenementEnCours, majChampsEvenement, ouvrirEvenement, supprimerEvenementEdite } from './agenda.js';
 import { $, etat, journaliser, maintenant } from './commun.js';
-import { afficherDetail, ajoutEnCours, cleSeance, ouvrirAjout, reporter, saisie, trouverDevoir } from './devoirs.js';
+import { afficherDetail, ajoutEnCours, changerDevoirsEnt, cleSeance, enregistrerZoneMien, fermerZoneMien, ouvrirAjout, reporter, saisie, trouverDevoir } from './devoirs.js';
 import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
 import { actionsDonnees, chargerDevoirs, preparerDemo, rafraichirDemoPerimee, rechargerTout, stockage } from './donnees.js';
 import { exportEmploiDuTemps, importEnCours, proposerImport, viderEmploiDuTemps } from './echange.js';
@@ -504,6 +504,51 @@ async function edReimporter() {
   journaliser(`Essai École Directe : ${essaiEd.notes.join(' ; ')}`);
 }
 
+// Élève non autonome (réglage « en premier ») : le devoir du prof est le
+// principal, « Mon devoir » se tape directement dans son détail.
+const notesPremier = [];
+const devoirsDeLEleveSous = (id) => etat.tousDevoirs.filter((d) => !d.origine && d.rattacheA === id);
+
+async function edPremier() {
+  notesPremier.length = 0;
+  await changerDevoirsEnt('premier');
+  const p = devoirEd(9002);
+  const ok = visible('ed-9002') && p.mien?.texte.startsWith('Roman') && !visible(p.mien.id) && !document.querySelector('.noter') && document.querySelector('.sous-mien');
+  notesPremier.push(`liste : ${ok ? 'devoir du prof en premier, le mien dessous, sans « + Mon devoir »' : 'ÉCHEC'}`);
+}
+
+async function edPremierDetail() {
+  afficherDetail('ed-9001');
+  const apres = $('#detail-prof').compareDocumentPosition($('#detail-mien-saisie')) & Node.DOCUMENT_POSITION_FOLLOWING;
+  const ok = !$('#detail-mien-saisie').hidden && apres && $('#detail-contenu').hidden && $('#detail-pas-note').hidden && $('#detail-modifier').hidden;
+  const editeur = $('#detail-mien-editeur');
+  editeur.focus();
+  editeur.innerHTML = '<p>Réviser avec la fiche de méthode</p>';
+  editeur.dispatchEvent(new Event('input'));
+  await enregistrerZoneMien();
+  const mien = devoirEd(9001)?.mien;
+  notesPremier.push(`détail : ${ok ? 'devoir du prof puis zone « Mon devoir »' : 'ÉCHEC (ordre ou zones)'} ; frappe ${mien?.texte === 'Réviser avec la fiche de méthode' && !mien.origine && mien.seance ? 'enregistrée sans bouton, sur le même cours' : `NON enregistrée (« ${mien?.texte} »)`}`);
+}
+
+async function edPremierFin() {
+  // Modifié puis fermé : le même devoir est mis à jour, pas un second créé.
+  $('#detail-mien-editeur').innerHTML = '<p>Réviser avec la fiche de méthode, exercices 1 à 4</p>';
+  $('#detail-mien-editeur').dispatchEvent(new Event('input'));
+  $('#detail').close();
+  await fermerZoneMien();
+  const liste = devoirsDeLEleveSous('ed-9001');
+  notesPremier.push(`modification ${liste.length === 1 && /exercices 1 à 4/.test(liste[0].texte) ? 'enregistrée à la fermeture' : `ÉCHEC (${liste.length} devoir(s))`}`);
+  // Zone vidée : son devoir est supprimé.
+  afficherDetail('ed-9001');
+  $('#detail-mien-editeur').innerHTML = '';
+  await enregistrerZoneMien();
+  $('#detail').close();
+  notesPremier.push(`zone vidée : ${devoirsDeLEleveSous('ed-9001').length ? 'devoir NON supprimé' : 'devoir supprimé'}`);
+  await changerDevoirsEnt('support');
+  notesPremier.push(`retour au réglage « support » : ${!visible('ed-9002') && etat.devoirs.some((d) => d.prof.some((p) => p.id === 'ed-9002')) ? 'devoir du prof de nouveau sous le mien' : 'ÉCHEC'}`);
+  journaliser(`Essai École Directe (élève non autonome) : ${notesPremier.join(' ; ')}`);
+}
+
 // Accès pour les captures automatiques (main.js).
 window.sablioEssais = {
   scenario(iso, profil, vue = 'maintenant', jour = null) {
@@ -561,5 +606,8 @@ window.sablioEssais = {
   edMatieres,
   edNoter,
   edNoterEnregistrer,
+  edPremier,
+  edPremierDetail,
+  edPremierFin,
   edReimporter,
 };

@@ -81,7 +81,7 @@ Les données du navigateur sont liées à l'adresse (`localhost:8765` ≠ `sabli
 
 ```sh
 npm test           # logique pure, Node uniquement, sans dépendance
-npm run captures   # Electron : 51 captures dans captures/, rapport.txt et essais d'interface
+npm run captures   # Electron : 53 captures dans captures/, rapport.txt et essais d'interface
 npm run verifier   # les deux ; à lancer avant chaque commit
 ```
 
@@ -117,7 +117,7 @@ Le serveur d'École Directe n'autorise (CORS) que `www.ecoledirecte.com` : la co
 
 - `src/ecole-directe.js` : client (connexion, question de sécurité, appareil de confiance, emploi du temps, cahier de textes), d'après `hacf-fr/ecoledirecte_api` (MIT). `fetch` est injecté ; il est exclu de la publication web.
 - `src/main-ecole-directe.js` : côté processus principal, IPC et stockage chiffré (`safeStorage`) du mot de passe et de l'appareil de confiance dans `<données>/ecole-directe.json`.
-- `src/import-devoirs.js` : logique pure de rapprochement et d'import (testée). Les devoirs du prof (importés) sont en lecture seule, réécrits sans question à chaque import où le prof les a changés. Ils viennent en support des devoirs de l'élève : rangés sous le sien (même matière, même jour), ou seuls avec « + Mon devoir ». Ceux de l'élève ne sont jamais modifiés par l'import.
+- `src/import-devoirs.js` : logique pure de rapprochement et d'import (testée). Les devoirs du prof (importés) sont en lecture seule, réécrits sans question à chaque import où le prof les a changés. Ils viennent en support des devoirs de l'élève : rangés sous le sien (même matière, même jour), ou seuls avec « + Mon devoir ». Pour un élève non autonome, le réglage « Devoirs d'École Directe : en premier » inverse les rôles : le devoir du prof d'abord, une petite zone « Mon devoir » dessous, tapée directement. Ceux de l'élève ne sont jamais modifiés par l'import.
 - **Ne jamais retenter une connexion automatiquement** : le compte se bloque.
 - Essai réel, dans un terminal et non dans une boucle : `npm run essai-ecole-directe` (réponses brutes dans `essais-ed/`, non versionné). Les tests et les captures utilisent le faux serveur `tests/faux-ecole-directe.mjs`, jamais le vrai.
 - Les bases réelles d'élèves ne vont jamais dans `tests/` (`tests/*.sqlite` est ignoré par Git) : données personnelles.

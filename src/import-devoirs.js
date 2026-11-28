@@ -218,3 +218,25 @@ export function rapprocherDevoirs(devoirs) {
   }
   return rattaches;
 }
+
+// Élève non autonome (réglage « devoirs de l'ENT en premier ») : le devoir du
+// prof est le principal, et porte au plus un devoir de l'élève (« Mon
+// devoir », ce qu'il ajoute). Pour chaque matière et chaque jour, les devoirs
+// de l'élève et ceux du prof sont appariés dans l'ordre.
+// Renvoie Map(id du devoir de l'élève → id du devoir du prof).
+export function apparierDevoirs(devoirs) {
+  const prof = new Map();
+  for (const d of devoirs) {
+    if (!d.origine) continue;
+    const cle = `${d.matiere}|${d.jour}`;
+    if (!prof.has(cle)) prof.set(cle, []);
+    prof.get(cle).push(d.id);
+  }
+  const paires = new Map();
+  for (const d of devoirs) {
+    if (d.origine) continue;
+    const libre = prof.get(`${d.matiere}|${d.jour}`)?.shift();
+    if (libre) paires.set(d.id, libre);
+  }
+  return paires;
+}

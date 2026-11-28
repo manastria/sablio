@@ -195,3 +195,16 @@ test('devoir du professeur rangé sous celui de l’élève (même matière, mê
   ]);
   assert.deepEqual([...r], [['ed-7', 'm1'], ['ed-8', 'm1']]);
 });
+
+test('élève non autonome : chaque devoir du prof porte au plus un devoir de l’élève, dans l’ordre', () => {
+  const r = imp.apparierDevoirs([
+    { id: 'm1', matiere: 'an', jour: '2026-11-26' },
+    { id: 'ed-7', origine: 'ecoledirecte', matiere: 'an', jour: '2026-11-26' },
+    { id: 'm2', matiere: 'an', jour: '2026-11-26' },
+    { id: 'm3', matiere: 'an', jour: '2026-11-26' },
+    { id: 'ed-8', origine: 'ecoledirecte', matiere: 'an', jour: '2026-11-26' },
+    { id: 'm4', matiere: 'ma', jour: '2026-11-26' },
+    { id: 'ed-9', origine: 'ecoledirecte', matiere: 'ma', jour: '2026-11-27' },
+  ]);
+  assert.deepEqual([...r], [['m1', 'ed-7'], ['m2', 'ed-8']]);
+});

@@ -409,6 +409,12 @@ async function faireCaptures(dossier) {
   await proto('edReimporter()');
   await proto('scenario("2026-11-23T19:00", "college", "afaire")');
   await capturer('49-afaire-ed');
+  // Élève non autonome : devoirs du prof en premier, « Mon devoir » tapé sur place.
+  await proto('edPremier()');
+  await capturer('52-ed-premier');
+  await proto('edPremierDetail()');
+  await capturer('53-ed-premier-detail');
+  await proto('edPremierFin()');
   await proto('essaiRepartirDeZero()');
   // Usage réel, sans dossier de sauvegarde : l'alerte du menu s'explique.
   await proto('scenario("2026-11-23T19:00", "college")');

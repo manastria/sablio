@@ -1146,3 +1146,9 @@ button.creneau-connu[aria-pressed="true"] { background: var(--accent); border-co
 .bloc-prof .detail-contenu { margin: 0 0 1rem; }
 .lecture-seule { border: 1px dashed var(--bord); }
 .support-prof .detail-contenu { margin: 0.2rem 0 0; max-height: 25vh; font-size: 0.95em; }
+/* Réglage « devoirs de l'ENT en premier » : le devoir du prof en grand,
+   « Mon devoir » en petit dessous, à taper directement. */
+.ent-premier .bloc-prof .detail-contenu { font-size: 1.15em; }
+.mien-saisie .editeur { min-height: 3.2em; max-height: 9em; font-size: 0.95em; }
+.mien-saisie .precision { min-height: 1.2em; margin: 0.2rem 0 0.6rem; }
+.sous-mien { font-style: italic; }

@@ -4,7 +4,7 @@
 import * as edt from '../emploi-du-temps.js';
 import * as sauvegarde from '../sauvegarde.js';
 import { texteBrut } from '../contenu.js';
-import { rapprocherDevoirs } from '../import-devoirs.js';
+import { apparierDevoirs, rapprocherDevoirs } from '../import-devoirs.js';
 import { VACANCES } from '../vacances.js';
 import { ouvrirStockage } from '../stockage.js';
 import { $, GRIS, dateMoyenne, echapper, ecrirePreference, etat, journaliser, lirePreference, maintenant, pluriel, remplirListe } from './commun.js';
@@ -78,10 +78,12 @@ export async function rechargerTout() {
   await chargerDevoirs();
 }
 
-// `etat.devoirs` : ceux qu'on affiche (ceux de l'élève, et ceux du professeur
-// qu'il n'a pas notés) ; un devoir du professeur de la même matière le même
-// jour qu'un devoir de l'élève va dans son `prof`, comme support.
-// `etat.devoirsImportes` : tous ceux du professeur.
+// `etat.devoirs` : ceux qu'on affiche. Réglage « support » (par défaut) : un
+// devoir du prof de la même matière le même jour qu'un devoir de l'élève va
+// dans son `prof`, comme support ; les autres s'affichent seuls. Réglage
+// « premier » (élève non autonome) : c'est le devoir de l'élève qui va dans
+// le `mien` du devoir du prof (un au plus).
+// `etat.devoirsImportes` : tous ceux du prof ; `etat.tousDevoirs` : tous.
 export async function chargerDevoirs() {
   const lignes = await stockage.devoirs();
   const tous = lignes.map((l) => {
@@ -102,15 +104,24 @@ export async function chargerDevoirs() {
     d.seance = d.serie ? edt.trouverOccurrence(d.serie, d.dateOrigine) : null;
     d.rendu = d.seance ? edt.debutJour(d.seance.debut) : d.pour;
     d.prof = [];
+    d.mien = null;
     d.rattacheA = null;
     return d;
   });
   const parId = new Map(tous.map((d) => [d.id, d]));
-  const rattaches = rapprocherDevoirs(tous.map((d) => ({ id: d.id, origine: d.origine, matiere: d.matiere.cle, jour: edt.isoLocal(d.rendu) })));
-  for (const [id, eleve] of rattaches) {
-    parId.get(id).rattacheA = eleve;
-    parId.get(eleve).prof.push(parId.get(id));
+  const cles = tous.map((d) => ({ id: d.id, origine: d.origine, matiere: d.matiere.cle, jour: edt.isoLocal(d.rendu) }));
+  if (etat.reglages.devoirsEnt === 'premier') {
+    for (const [eleve, prof] of apparierDevoirs(cles)) {
+      parId.get(eleve).rattacheA = prof;
+      parId.get(prof).mien = parId.get(eleve);
+    }
+  } else {
+    for (const [prof, eleve] of rapprocherDevoirs(cles)) {
+      parId.get(prof).rattacheA = eleve;
+      parId.get(eleve).prof.push(parId.get(prof));
+    }
   }
+  etat.tousDevoirs = tous;
   etat.devoirsImportes = tous.filter((d) => d.origine);
   etat.devoirs = tous.filter((d) => !d.rattacheA);
   etat.versionDevoirs += 1;

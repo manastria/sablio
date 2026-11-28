@@ -3,7 +3,7 @@
 
 import * as edt from '../emploi-du-temps.js';
 import { htmlDepuisTexte, nettoyerHtml, texteBrut } from '../contenu.js';
-import { $, GRIS, PROFILS, appliquerStyles, couleurs, echapper, etat, journaliser, maintenant, pastille, pluriel, remplirListe } from './commun.js';
+import { $, GRIS, PROFILS, appliquerStyles, couleurs, echapper, ecrirePreference, etat, journaliser, maintenant, pastille, pluriel, remplirListe } from './commun.js';
 import { affichage } from './discret.js';
 import { chargerDevoirs, planifierSauvegarde, stockage } from './donnees.js';
 import { badgeSemaine, precisionRendu } from './jour.js';
@@ -11,10 +11,13 @@ import { rendre } from './rendu.js';
 
 // --- Devoirs ---
 
-// Devoirs du professeur, importés d'un autre service : en lecture seule
-// (réécrits à chaque import). Ils viennent en support : sous le devoir de
-// l'élève de la même matière le même jour (`d.prof`, donnees.js), ou seuls
-// s'il ne l'a pas noté, avec « + Mon devoir » pour le noter en un clic.
+// Devoirs du prof, importés d'un autre service : en lecture seule
+// (réécrits à chaque import). Réglage « support » (élève autonome) : ils
+// viennent sous le devoir de l'élève de la même matière le même jour
+// (`d.prof`, donnees.js), ou seuls s'il ne l'a pas noté, avec « + Mon
+// devoir » pour le noter en un clic. Réglage « premier » (élève non
+// autonome) : le devoir du prof est le principal ; dans son détail, une
+// petite zone « Mon devoir » se tape directement (`d.mien`).
 export const ORIGINES = { ecoledirecte: { court: 'ED', nom: 'École Directe', de: 'd’École Directe' } };
 export const origineDe = (d) => (d?.origine ? ORIGINES[d.origine] ?? { court: '↓', nom: d.origine, de: `de ${d.origine}` } : null);
 const CADENAS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.3 7.2V5.1a2.7 2.7 0 0 1 5.4 0v2.1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.8" y="7" width="10.4" height="7.6" rx="1.8" fill="currentColor"/></svg>';
@@ -32,8 +35,15 @@ function blocDevoirProf(p) {
     <div class="contenu detail-contenu lecture-seule">${nettoyerHtml(p.contenu ?? htmlDepuisTexte(p.texte))}</div></div>`;
 }
 
-// Tous les devoirs, ceux du prof rangés sous ceux de l'élève compris.
-export const trouverDevoir = (id) => etat.devoirs?.find((x) => x.id === id) ?? etat.devoirsImportes.find((x) => x.id === id);
+// Tous les devoirs, ceux rangés sous un autre compris.
+export const trouverDevoir = (id) => etat.tousDevoirs.find((x) => x.id === id);
+const entEnPremier = () => etat.reglages.devoirsEnt === 'premier';
+
+export async function changerDevoirsEnt(valeur) {
+  etat.reglages.devoirsEnt = valeur === 'premier' ? 'premier' : 'support';
+  ecrirePreference('sablio-devoirs-ent', etat.reglages.devoirsEnt);
+  await chargerDevoirs();
+}
 
 // Devoirs du prof pour une matière et un jour (pour vérifier pendant la saisie).
 const devoirsProfPour = (cle, jour) => (cle && jour ? etat.devoirsImportes.filter((p) => p.matiere.cle === cle && edt.memeJour(p.rendu, jour)) : []);
@@ -56,11 +66,13 @@ export function ligneDevoir(d, { precision = '', droite = '', proche = false }) 
     alerte = `<p class="avertissement">⚠ Le cours de ${echapper(nom)} du ${echapper(edt.dateLongue(o.debut))} est annulé${o.motif ? ` (${echapper(o.motif)})` : ''} : à rendre quand ?
       <button type="button" data-reporter="${d.id}">Reporter au prochain cours de ${echapper(nom)}</button></p>`;
   }
-  // Devoir du prof que l'élève n'a pas noté : seul, avec « + Mon devoir ».
-  // Devoir de l'élève : celui du prof en petit dessous, pour vérifier.
-  const seulDuProf = Boolean(d.origine);
+  // « support » : devoir du prof que l'élève n'a pas noté, seul, avec « + Mon
+  // devoir » ; devoir de l'élève, celui du prof en petit dessous.
+  // « premier » : devoir du prof, celui de l'élève en petit dessous.
+  const seulDuProf = Boolean(d.origine) && !entEnPremier();
   const sousLigne = d.prof?.length
-    ? `<span class="sous-prof">${etiquetteImporte(d.prof[0])}${d.prof.some((p) => p.controle) ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.prof.map((p) => p.texte.split('\n').join(' ')).join(' · '))}</span>` : '';
+    ? `<span class="sous-prof">${etiquetteImporte(d.prof[0])}${d.prof.some((p) => p.controle) ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.prof.map((p) => p.texte.split('\n').join(' ')).join(' · '))}</span>`
+    : d.mien ? `<span class="sous-prof sous-mien">Mon devoir : ${echapper(d.mien.texte.split('\n').join(' '))}</span>` : '';
   // La case marque le devoir fait ; le reste de la ligne ouvre le devoir.
   return `<li class="devoir${d.fait ? ' fait' : ''}${seulDuProf ? ' du-prof' : ''}"><div class="devoir-ligne" data-css="${couleurs(d.matiere)}">
       <label class="case" title="Marquer comme fait">
@@ -79,6 +91,8 @@ export function ligneDevoir(d, { precision = '', droite = '', proche = false }) 
 
 // Devoir de l'élève : « Mon devoir », puis « Devoir du prof » s'il y en a un.
 // Devoir du prof seul : pas encore noté, « + Mon devoir », puis celui du prof.
+// Réglage « premier » : « Devoir du prof », puis la zone « Mon devoir », à
+// taper directement (enregistrée au fil de la frappe et à la fermeture).
 export function afficherDetail(id) {
   let d = trouverDevoir(id);
   if (d?.rattacheA) d = trouverDevoir(d.rattacheA);
@@ -93,15 +107,18 @@ export function afficherDetail(id) {
   const soirs = d.fait ? '' : edt.soirsTexte(d.rendu, n);
   $('#detail-echeance').textContent = [edt.majuscule(edt.echeanceTexte(d.rendu, n, profil)), soirs].filter(Boolean).join(' · ');
   const duProf = Boolean(d.origine);
+  const premier = duProf && entEnPremier();
   const prof = duProf ? [d] : d.prof;
-  $('#detail-mien-titre').hidden = !prof.length;
+  $('#detail').classList.toggle('ent-premier', premier);
+  $('#detail-mien-titre').hidden = !prof.length || premier;
   $('#detail-contenu').hidden = duProf;
   $('#detail-contenu').innerHTML = duProf ? '' : nettoyerHtml(d.contenu ?? htmlDepuisTexte(d.texte));
-  $('#detail-pas-note').hidden = !duProf;
+  $('#detail-pas-note').hidden = !duProf || premier;
   $('#detail-noter').dataset.noter = d.id;
   $('#detail-prof').hidden = !prof.length;
   $('#detail-prof-liste').innerHTML = prof.map(blocDevoirProf).join('');
   $('#detail-modifier').hidden = duProf;
+  if (zone.prof !== (premier ? d.id : null)) ouvrirZoneMien(premier ? d : null);
   const origine = origineDe(prof[0]);
   const o = d.seance;
   const infos = [['À rendre', [edt.majuscule(edt.dateLongue(d.rendu)), precisionRendu(d, n)].filter(Boolean).join(', ')]];
@@ -121,9 +138,10 @@ export function afficherDetail(id) {
 export async function supprimerDevoir() {
   const d = trouverDevoir(etat.detail);
   const question = d?.origine
-    ? `Supprimer ce devoir du prof ?\nIl ne reviendra pas aux prochains imports.\n\n${d.matiere.nom} : ${d.texte.split('\n')[0]}`
+    ? `Supprimer ce devoir du prof ?\nIl ne reviendra pas aux prochains imports.${d.mien ? '\nTon devoir restera, seul.' : ''}\n\n${d.matiere.nom} : ${d.texte.split('\n')[0]}`
     : `Supprimer ce devoir ?${d?.prof.length ? '\nCelui du prof restera, seul.' : ''}\n\n${d?.matiere.nom} : ${d?.texte.split('\n')[0]}`;
   if (!d || !confirm(question)) return;
+  await fermerZoneMien();
   $('#detail').close();
   try {
     await stockage.supprimer(d.id);
@@ -134,6 +152,70 @@ export async function supprimerDevoir() {
     journaliser(`Suppression : échec (${e.message})`);
   }
 }
+
+// --- Zone « Mon devoir » sous le devoir du prof (réglage « premier ») ---
+// Pas de bouton : on tape, c'est enregistré (création du devoir de l'élève
+// sur le même cours, modification, ou suppression si la zone est vidée).
+
+const zone = { prof: null, html: '', minuterie: null, enCours: Promise.resolve() };
+
+function ouvrirZoneMien(p) {
+  if (zone.prof) enregistrerZoneMien(); // ce qui était tapé sous un autre devoir
+  clearTimeout(zone.minuterie);
+  zone.prof = p?.id ?? null;
+  zone.html = p?.mien ? nettoyerHtml(p.mien.contenu ?? htmlDepuisTexte(p.mien.texte)) : '';
+  $('#detail-mien-saisie').hidden = !p;
+  $('#detail-mien-editeur').innerHTML = zone.html;
+  $('#detail-mien-etat').textContent = '';
+}
+
+export function enregistrerZoneMien() {
+  clearTimeout(zone.minuterie);
+  const id = zone.prof;
+  const html = nettoyerHtml($('#detail-mien-editeur').innerHTML);
+  if (!id || html === zone.html) return zone.enCours;
+  zone.html = html;
+  // Une écriture à la fois : la première crée le devoir, les suivantes le modifient.
+  zone.enCours = zone.enCours.then(async () => {
+    const p = trouverDevoir(id);
+    if (!p) return;
+    const texte = texteBrut(html);
+    const m = p.mien;
+    try {
+      if (m && !texte) await stockage.supprimer(m.id);
+      else if (m) {
+        await stockage.modifier({
+          id: m.id, matiere: m.matiere.cle, texte, contenu: html, pour: edt.isoLocal(m.pour),
+          serie: m.serie, dateOrigine: m.dateOrigine, aFaireLe: m.aFaireLe ? edt.isoLocal(m.aFaireLe) : null,
+        });
+      } else if (texte) {
+        await stockage.ajouter({
+          id: crypto.randomUUID(), matiere: p.matiere.cle, texte, contenu: html, pour: edt.isoLocal(p.pour),
+          serie: p.serie, dateOrigine: p.dateOrigine, aFaireLe: null, fait: p.fait,
+        });
+      } else return;
+      await chargerDevoirs();
+      planifierSauvegarde();
+      if (zone.prof === id) $('#detail-mien-etat').textContent = texte ? 'Enregistré.' : 'Effacé.';
+    } catch (e) {
+      journaliser(`Mon devoir : échec (${e.message})`);
+      if (zone.prof === id) $('#detail-mien-etat').textContent = `Pas enregistré (${e.message}).`;
+    }
+  });
+  return zone.enCours;
+}
+
+export async function fermerZoneMien() {
+  const id = zone.prof;
+  await enregistrerZoneMien();
+  if (zone.prof === id) zone.prof = null;
+}
+
+$('#detail-mien-editeur').addEventListener('input', () => {
+  clearTimeout(zone.minuterie);
+  zone.minuterie = setTimeout(enregistrerZoneMien, 800);
+});
+$('#detail').addEventListener('close', () => { fermerZoneMien(); });
 
 // Échéance relative et soirs restants, pour les listes de devoirs à faire.
 export function ligneAFaire(d, n, profil) {
@@ -367,15 +449,17 @@ export async function enregistrerAjout() {
 }
 
 // Coller depuis l'ENT : on garde la mise en forme utile, nettoyée.
-$('#ajout-texte').addEventListener('paste', (e) => {
-  const html = e.clipboardData?.getData('text/html');
-  const texte = e.clipboardData?.getData('text/plain') ?? '';
-  e.preventDefault();
-  if (html) document.execCommand('insertHTML', false, nettoyerHtml(html));
-  else document.execCommand('insertText', false, texte);
-});
-// Un glisser-déposer pourrait apporter des images ou du HTML non nettoyé.
-$('#ajout-texte').addEventListener('drop', (e) => e.preventDefault());
+for (const editeur of [$('#ajout-texte'), $('#detail-mien-editeur')]) {
+  editeur.addEventListener('paste', (e) => {
+    const html = e.clipboardData?.getData('text/html');
+    const texte = e.clipboardData?.getData('text/plain') ?? '';
+    e.preventDefault();
+    if (html) document.execCommand('insertHTML', false, nettoyerHtml(html));
+    else document.execCommand('insertText', false, texte);
+  });
+  // Un glisser-déposer pourrait apporter des images ou du HTML non nettoyé.
+  editeur.addEventListener('drop', (e) => e.preventDefault());
+}
 // Les boutons de mise en forme ne doivent pas prendre le focus de l'éditeur.
 document.addEventListener('mousedown', (e) => {
   if (e.target.closest('[data-format]')) e.preventDefault();

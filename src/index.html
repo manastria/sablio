@@ -536,6 +536,13 @@
       <p class="etiquette detail-section">Devoir du prof</p>
       <div id="detail-prof-liste"></div>
     </div>
+    <!-- Réglage « devoirs d'École Directe en premier » : ce que l'élève ajoute, sans bouton. -->
+    <div class="mien-saisie" id="detail-mien-saisie" hidden>
+      <p class="etiquette detail-section" id="detail-mien-saisie-titre">Mon devoir</p>
+      <div id="detail-mien-editeur" class="editeur contenu" contenteditable="true" role="textbox" aria-multiline="true"
+        aria-labelledby="detail-mien-saisie-titre" data-vide="Ce que tu ajoutes : une précision, ce que tu as déjà fait…"></div>
+      <p class="precision" id="detail-mien-etat" role="status"></p>
+    </div>
     <dl class="detail-infos" id="detail-infos"></dl>
     <div class="ligne boutons">
       <label class="bascule-fait"><input type="checkbox" id="detail-fait"> Fait</label>
@@ -576,6 +583,14 @@
     </div>
     <div class="ligne">
       <label><input type="checkbox" id="reglage-afaire"> Proposer « à faire le » à la saisie d’un devoir</label>
+    </div>
+    <div class="ligne" id="reglage-ligne-ent" hidden>
+      <label>Devoirs d’École Directe
+        <select id="reglage-ent">
+          <option value="support">en support (l’élève note les siens)</option>
+          <option value="premier">en premier (l’élève complète ceux du prof)</option>
+        </select>
+      </label>
     </div>
     <div class="ligne">
       <label>Préparer le sac
