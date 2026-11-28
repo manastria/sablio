@@ -11,17 +11,20 @@ Documents :
 - [docs/specification.md](docs/specification.md) : écrans et fonctions ;
 - [docs/faisabilite.md](docs/faisabilite.md) : contraintes, choix techniques, risques ;
 - [docs/modele-recurrence.md](docs/modele-recurrence.md) : cours répétés, exceptions ;
-- [docs/notice-professionnel.md](docs/notice-professionnel.md) : préparer l'emploi du temps d'un élève (ergothérapeute, enseignant).
+- [docs/notice-professionnel.md](docs/notice-professionnel.md) : préparer l'emploi du temps d'un élève (ergothérapeute, enseignant) ;
+- [docs/developpeur.md](docs/developpeur.md) : lancer (Electron, navigateur), vérifier, modifier le code, publier.
 
 Emploi du temps de démonstration, modifiable : une semaine type de collégien avec semaines A/B, un créneau « DS » sans matière fixe (mercredi matin) et quatre activités personnelles (football, psychologue, orthophonie, piano). Pour un usage réel : Menu → Réglages → « Repartir de zéro ».
 
 ## Lancer
 
 ```sh
-npm install
-npm start            # fenêtre normale
-npm run captures     # 44 captures d'écran + rapport.txt (avec des essais d'interface) dans captures/, puis quitte
+npm install          # une fois : installe Electron et copie SQLite dans src/vendor/
+npm start            # version Electron : fenêtre de bureau (F12 : outils de développement)
+npm run captures     # 50 captures d'écran + rapport.txt (avec des essais d'interface) dans captures/, puis quitte
 ```
+
+`npm start` demande un affichage graphique (sous WSL 2 : WSLg). La version navigateur, sans Electron, est décrite plus bas. Pour le détail (données d'Electron, tests, structure du code, publication, dépannage) : **[docs/developpeur.md](docs/developpeur.md)**.
 
 ## Tests
 
@@ -106,7 +109,7 @@ Depuis WSL, le serveur est joignable par Edge sous Windows à l'adresse `http://
 
 ## Données et sauvegarde
 
-Les devoirs sont dans une base SQLite (WebAssembly) enregistrée dans le stockage privé du navigateur (OPFS), dans Electron comme dans Edge. Le schéma est en version 3 (`PRAGMA user_version`) : une base plus ancienne est migrée à l'ouverture, et une base plus récente que le prototype est refusée. `npm install` copie SQLite dans `src/vendor/sqlite/` (fichiers non versionnés) : il faut l'avoir lancé avant de servir `src/`.
+Les devoirs sont dans une base SQLite (WebAssembly) enregistrée dans le stockage privé du navigateur (OPFS), dans Electron comme dans Edge. Le schéma est versionné (`PRAGMA user_version`, voir `src/schema.js`) : une base plus ancienne est migrée à l'ouverture, et une base plus récente que le prototype est refusée. `npm install` copie SQLite dans `src/vendor/sqlite/` (fichiers non versionnés) : il faut l'avoir lancé avant de servir `src/`.
 
 Dans **Menu → Réglages → Données** :
 
