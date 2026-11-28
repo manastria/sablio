@@ -390,8 +390,9 @@ async function faireCaptures(dossier) {
 
   await proto('lancerTests()');
   // Devoirs d'École Directe contre le faux serveur : connexion (mauvais mot
-  // de passe, puis question de sécurité), matières, validation, puis
-  // réimports (rien de nouveau ; devoir modifié par le professeur).
+  // de passe, puis question de sécurité), matières, import direct et bilan,
+  // note de l'élève sur un devoir importé (lecture seule), puis réimports
+  // (rien de nouveau ; devoir modifié par le professeur, note gardée).
   await proto('scenario("2026-11-23T19:00", "college", "afaire")');
   await proto('edPreparer()');
   await capturer('45-ed-connexion');
@@ -400,10 +401,12 @@ async function faireCaptures(dossier) {
   await proto('edRepondre()');
   await capturer('47-ed-matieres');
   await proto('edMatieres()');
-  await capturer('48-ed-revue');
-  await page.executeJavaScript(`document.querySelector('#ed-revue').scrollTop = 1e6`);
-  await capturer('50-ed-revue-relier');
-  await proto('edImporterEtReimporter()');
+  await capturer('48-ed-bilan');
+  await proto('edNote()');
+  await capturer('50-ed-note');
+  await proto('edNoteEnregistrer()');
+  await capturer('51-ed-detail');
+  await proto('edReimporter()');
   await proto('scenario("2026-11-23T19:00", "college", "afaire")');
   await capturer('49-afaire-ed');
   await proto('essaiRepartirDeZero()');

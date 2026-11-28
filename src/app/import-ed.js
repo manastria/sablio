@@ -1,11 +1,12 @@
 // Devoirs d'École Directe (version Windows seulement) : la page demande au
 // processus principal de se connecter (main-ecole-directe.js), propose les
-// correspondances de matières, montre ce qui va changer, puis écrit.
+// correspondances de matières, puis écrit sans autre question (les devoirs
+// importés sont en lecture seule) et montre ce qui a changé.
 // La logique est dans import-devoirs.js ; ici, la fenêtre #import-ed.
 
 import { nettoyerHtml, texteBrut } from '../contenu.js';
 import * as edt from '../emploi-du-temps.js';
-import { ecrituresDepuisChoix, planifierImport, proposerCorrespondances } from '../import-devoirs.js';
+import { ecrituresImport, planifierImport, proposerCorrespondances } from '../import-devoirs.js';
 import { $, appliquerStyles, echapper, journaliser, maintenant, pastille, pluriel } from './commun.js';
 import { chargerDevoirs, planifierSauvegarde, stockage } from './donnees.js';
 
@@ -130,7 +131,7 @@ async function preparer() {
   const matieres = [...new Map([...devoirs, ...cours].map((x) => [x.code, { code: x.code, matiere: x.matiere }])).values()];
   importEd.correspondances = proposerCorrespondances({ matieres, categories: edt.matieres(), coursRecus: cours, coursSablio, connues });
   if (Object.values(importEd.correspondances).some((x) => x.raison !== 'retenue')) afficherMatieres();
-  else await revoir();
+  else await importer();
 }
 
 const RAISONS = { horaires: 'reconnue par les horaires', nom: 'reconnue par le nom', retenue: 'choisie avant', null: 'à choisir' };
@@ -155,16 +156,14 @@ async function validerMatieres() {
   const correspondances = Object.fromEntries(Object.entries(importEd.correspondances).map(([code, x]) => [code, x.cle]));
   await stockage.enregistrerReglage('ecoleDirecte', { ...d.reglages?.ecoleDirecte, correspondances });
   planifierSauvegarde();
-  await revoir();
+  await importer();
 }
 
-// --- Validation ---
+// --- Import et bilan ---
 
-const GROUPES_REVUE = [
+const GROUPES_BILAN = [
   ['nouveau', 'Nouveaux devoirs'],
-  ['relier', 'Déjà saisis à la main ?'],
-  ['modifie', 'Modifiés par le professeur'],
-  ['conflit', 'Modifiés des deux côtés'],
+  ['modifie', 'Mis à jour (modifiés par le professeur)'],
   ['fait', 'Cochés comme faits sur École Directe'],
 ];
 const extrait = (texte, n = 160) => (texte.length > n ? `${texte.slice(0, n - 1).trimEnd()}…` : texte);
@@ -177,67 +176,51 @@ function carteDevoir(a) {
     a.sansCours ? `pas de cours de ${echapper(cat.nom)} ce jour-là dans ton emploi du temps` : '',
   ].filter(Boolean).join(' · ');
   const texte = a.devoir?.texte ?? a.existant?.texte ?? '';
+  // Rien n'est fusionné : on rappelle seulement ce que l'élève avait noté lui-même.
+  const aCote = a.aCote?.length
+    ? `<span class="ed-mien">Tu avais aussi noté : ${a.aCote.map((d) => `« ${echapper(extrait(d.texte, 80))} »`).join(', ')} (gardé tel quel)</span>` : '';
   return `${pastille(cat)}<span class="texte"><span><strong>${echapper(cat.nom)}</strong> · pour ${echapper(jourTexte(a.recu.pour))}</span>
-      <span class="extrait">${echapper(extrait(texte))}</span>${precisions ? `<span class="precision">${precisions}</span>` : ''}</span>`;
+      <span class="extrait">${echapper(extrait(texte))}</span>${precisions ? `<span class="precision">${precisions}</span>` : ''}${aCote}</span>`;
 }
 
-function htmlAction(a, i) {
+function htmlAction(a) {
   const cat = edt.categorie(a.devoir?.matiere ?? a.existant?.matiere);
-  const css = cat ? `data-css="--couleur:${cat.couleur}"` : '';
-  if (a.type === 'relier' || a.type === 'conflit') {
-    const options = a.type === 'relier'
-      ? [['garder', 'Garder mon texte', true], ['remplacer', 'Prendre celui d’École Directe'], ['deux', 'Garder les deux']]
-      : [['garder', 'Garder ma version', true], ['remplacer', 'Prendre celle d’École Directe']];
-    return `<div class="ed-devoir" ${css}>${carteDevoir(a)}
-      <span class="ed-mien">Dans Sablio : « ${echapper(extrait(a.existant.texte, 120))} »</span>
-      <span class="ed-options" role="radiogroup" aria-label="Que faire ?">${options.map(([v, libelle, defaut]) => `<label><input type="radio" name="ed-choix-${i}" data-choix="${i}" value="${v}" ${defaut ? 'checked' : ''}> ${libelle}</label>`).join('')}</span></div>`;
-  }
-  return `<label class="ed-devoir" ${css}><input type="checkbox" data-choix="${i}" checked>${carteDevoir(a)}</label>`;
+  return `<div class="ed-devoir" ${cat ? `data-css="--couleur:${cat.couleur}"` : ''}>${carteDevoir(a)}</div>`;
 }
 
-async function revoir() {
+// Écrit tout ce qui a changé (tout ou rien), puis le bilan.
+async function importer() {
   const existants = await stockage.devoirsPourImport();
   importEd.plan = planifierImport({ devoirs: importEd.lot.devoirs, correspondances: importEd.correspondances, existants, coursSablio, nettoyer });
   const { actions, resume } = importEd.plan;
-  const indexes = actions.map((a, i) => [a, i]);
-  $('#ed-revue').innerHTML = GROUPES_REVUE.map(([type, titre]) => {
-    const liste = indexes.filter(([a]) => a.type === type);
-    return liste.length ? `<section class="ed-groupe"><h3>${titre} (${liste.length})</h3>${liste.map(([a, i]) => htmlAction(a, i)).join('')}</section>` : '';
-  }).join('');
-  appliquerStyles($('#ed-revue'));
-  const aFaire = GROUPES_REVUE.reduce((n, [type]) => n + (resume[type] ?? 0), 0);
-  const autres = [
-    resume.inchange ? `${pluriel(resume.inchange, 'devoir')} déjà dans Sablio` : '',
-    resume.supprime ? `${pluriel(resume.supprime, 'devoir')} que tu as supprimé${resume.supprime > 1 ? 's' : ''}` : '',
-    resume.sansMatiere ? `${pluriel(resume.sansMatiere, 'devoir')} d’une matière ignorée` : '',
-  ].filter(Boolean);
-  $('#ed-resume').textContent = `${pluriel(importEd.lot.devoirs.length, 'devoir')} à venir sur École Directe.`
-    + `${aFaire ? ` À vérifier : ${aFaire}.` : ' Rien de nouveau.'}${autres.length ? ` Ignorés : ${autres.join(', ')}.` : ''}`;
-  $('#ed-importer').hidden = !aFaire;
-  etape('revue');
-}
-
-async function importer() {
-  const choix = {};
-  for (const x of $('#ed-revue').querySelectorAll('[data-choix]')) {
-    if (x.type === 'checkbox') choix[x.dataset.choix] = x.checked;
-    else if (x.checked) choix[x.dataset.choix] = x.value;
-  }
-  const ecritures = ecrituresDepuisChoix(importEd.plan.actions, choix);
+  const ecritures = ecrituresImport(actions);
+  $('#ed-revue').innerHTML = '';
   try {
     const compte = ecritures.length ? await stockage.importerDevoirs(ecritures) : {};
-    await chargerDevoirs();
-    planifierSauvegarde();
+    if (ecritures.length) {
+      await chargerDevoirs();
+      planifierSauvegarde();
+    }
+    importEd.termine = compte;
     const morceaux = [
       compte.ajouter ? `${pluriel(compte.ajouter, 'devoir')} ajouté${compte.ajouter > 1 ? 's' : ''}` : '',
       compte.remplacer ? `${compte.remplacer} mis à jour` : '',
-      compte.relier ? `${compte.relier} relié${compte.relier > 1 ? 's' : ''} à ceux déjà saisis` : '',
       compte.fait ? `${compte.fait} coché${compte.fait > 1 ? 's' : ''} comme fait${compte.fait > 1 ? 's' : ''}` : '',
     ].filter(Boolean);
-    importEd.termine = compte;
-    const texte = morceaux.length ? morceaux.join(', ') : 'rien n’a changé';
-    journaliser(`École Directe importé : ${texte}`);
-    $('#ed-fin').textContent = `C’est fait : ${texte}.`;
+    const ignores = [
+      resume.supprime ? `${pluriel(resume.supprime, 'devoir')} que tu as supprimé${resume.supprime > 1 ? 's' : ''}` : '',
+      resume.sansMatiere ? `${pluriel(resume.sansMatiere, 'devoir')} d’une matière ignorée` : '',
+    ].filter(Boolean);
+    const total = pluriel(importEd.lot.devoirs.length, 'devoir');
+    const texte = morceaux.length ? `C’est fait : ${morceaux.join(', ')}.` : `Rien de nouveau : les ${total} à venir sur École Directe sont déjà dans Sablio.`;
+    journaliser(`École Directe importé : ${morceaux.length ? morceaux.join(', ') : 'rien de nouveau'}`);
+    $('#ed-fin').textContent = `${texte}${ignores.length ? ` Ignorés : ${ignores.join(', ')}.` : ''}`;
+    const indexes = actions.filter((a) => GROUPES_BILAN.some(([type]) => type === a.type));
+    $('#ed-revue').innerHTML = GROUPES_BILAN.map(([type, titre]) => {
+      const liste = indexes.filter((a) => a.type === type);
+      return liste.length ? `<section class="ed-groupe"><h3>${titre} (${liste.length})</h3>${liste.map(htmlAction).join('')}</section>` : '';
+    }).join('');
+    appliquerStyles($('#ed-revue'));
   } catch (e) {
     journaliser(`École Directe : import en échec (${e.message})`);
     $('#ed-fin').textContent = `L’import a échoué, rien n’a été modifié (${e.message}).`;
@@ -247,7 +230,7 @@ async function importer() {
 
 // Un seul formulaire, plusieurs étapes : chaque bouton n'agit que dans la sienne
 // (la touche Entrée envoie le premier bouton du formulaire, quelle que soit l'étape).
-const ETAPE_DU_BOUTON = { connecter: 'connexion', repondre: 'question', eleve: 'eleve', matieres: 'matieres', importer: 'revue' };
+const ETAPE_DU_BOUTON = { connecter: 'connexion', repondre: 'question', eleve: 'eleve', matieres: 'matieres' };
 $('#import-ed form').addEventListener('submit', (e) => {
   const valeur = e.submitter?.value ?? 'connecter';
   if (valeur === 'annuler') return;
@@ -261,7 +244,6 @@ $('#import-ed form').addEventListener('submit', (e) => {
   else if (valeur === 'repondre') repondre();
   else if (valeur === 'eleve') recuperer({ eleveId: document.querySelector('input[name="ed-eleve"]:checked')?.value });
   else if (valeur === 'matieres') validerMatieres();
-  else if (valeur === 'importer') importer();
 });
 // Fermée pendant la question : on abandonne sans rien envoyer.
 $('#import-ed').addEventListener('close', () => {

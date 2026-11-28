@@ -5,10 +5,16 @@
 // jour-là dans Sablio, comme un devoir saisi à la main. S'il n'y en a pas, le
 // devoir garde sa date et le signale.
 //
-// Rien n'est écrit ici : planifierImport() dit ce qu'il faudrait faire de
-// chaque devoir (nouveau, modifié, à relier à un devoir saisi à la main…),
-// l'élève valide, puis l'application écrit. Logique pure, sans DOM, testée
-// dans tests/import-devoirs.test.mjs.
+// Un devoir importé est en lecture seule : son texte, sa matière, sa date et
+// « contrôle » sont ceux du service, réécrits sans rien demander quand le
+// professeur les change. L'élève n'y ajoute que sa note (colonne `note`), son
+// jour de travail et « fait », que l'import ne touche jamais (« fait » coché
+// là-bas se coche ici, sans se décocher). Les devoirs saisis par l'élève
+// restent à part : l'import ne les fusionne pas.
+//
+// Rien n'est écrit ici : planifierImport() dit ce qu'il faut faire de chaque
+// devoir, ecrituresImport() le traduit pour le stockage. Logique pure, sans
+// DOM, testée dans tests/import-devoirs.test.mjs.
 //
 // Formats d'entrée (voir extraireDevoirs et extraireCours, ecole-directe.js) :
 //   devoir reçu : { origineId, code, matiere, pour, html, fait, controle }
@@ -30,9 +36,8 @@ export function empreinte(texte) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-// La version reçue (sans « fait », suivi à part) et la copie écrite dans Sablio.
+// La version reçue (sans « fait », suivi à part).
 export const empreinteSource = (d) => empreinte(JSON.stringify([d.code, d.pour, d.html, Boolean(d.controle)]));
-export const empreinteCopie = (d) => empreinte(JSON.stringify([d.matiere, d.pour, d.contenu ?? d.texte ?? '']));
 
 // --- Correspondance des matières ---
 
@@ -116,15 +121,16 @@ export function rattacher(cle, pour, coursSablio) {
 
 // `existants` : devoirs de Sablio, supprimés compris (un devoir importé puis
 // supprimé ne doit pas revenir), avec origine, origineId, origineEmpreinte,
-// copieEmpreinte, supprime.
+// supprime.
 // `nettoyer(html)` → { contenu, texte } : nettoyage de l'application (DOM).
 //
 // Actions, une par devoir reçu :
-//   nouveau      : à ajouter (`devoir`), `sansCours` s'il ne tombe sur aucun cours ;
-//   relier       : un devoir saisi à la main semble être le même (`existant`) ;
-//   modifie      : changé dans le service, pas touché dans Sablio : à mettre à jour ;
-//   conflit      : changé des deux côtés : la version de Sablio reste, l'élève choisit ;
-//   fait         : seulement coché dans le service : à cocher dans Sablio ;
+//   nouveau  : à ajouter (`devoir`) ; `sansCours` s'il ne tombe sur aucun
+//              cours ; `aCote` : devoirs saisis par l'élève pour la même
+//              matière le même jour (pour information, rien n'est fusionné) ;
+//   modifie  : changé dans le service (ou matière associée autrement) : la
+//              copie de Sablio est réécrite (`devoir`), note et « fait » gardés ;
+//   fait     : seulement coché dans le service : à cocher dans Sablio ;
 //   inchange, supprime (supprimé dans Sablio : ignoré), sansMatiere (à associer).
 export function planifierImport({
   devoirs, correspondances, existants = [], coursSablio = () => [], origine = 'ecoledirecte', prefixe = 'ed',
@@ -132,7 +138,6 @@ export function planifierImport({
 }) {
   const parOrigine = new Map(existants.filter((d) => d.origine === origine && d.origineId).map((d) => [String(d.origineId), d]));
   const manuels = existants.filter((d) => !d.origineId && !d.supprime);
-  const relies = new Set();
   const actions = [];
 
   for (const recu of devoirs) {
@@ -156,68 +161,38 @@ export function planifierImport({
       origineId: recu.origineId,
       origineEmpreinte: empreinteSource(recu),
     };
-    propose.copieEmpreinte = empreinteCopie(propose);
     const sansCours = !place;
-    const local = parOrigine.get(recu.origineId);
+    const local = parOrigine.get(String(recu.origineId));
 
     if (local?.supprime) {
       actions.push({ type: 'supprime', recu, existant: local });
     } else if (local) {
-      const changeLa = local.origineEmpreinte !== propose.origineEmpreinte;
-      const changeIci = local.copieEmpreinte !== empreinteCopie(local);
-      const aCocher = recu.fait && !local.fait;
-      if (!changeLa) actions.push({ type: aCocher ? 'fait' : 'inchange', recu, existant: local });
-      else if (changeIci) actions.push({ type: 'conflit', recu, existant: local, devoir: { ...propose, id: local.id }, sansCours, aCocher });
-      else actions.push({ type: 'modifie', recu, existant: local, devoir: { ...propose, id: local.id, fait: local.fait || recu.fait }, sansCours });
+      const change = local.origineEmpreinte !== propose.origineEmpreinte || local.matiere !== cle;
+      if (change) actions.push({ type: 'modifie', recu, existant: local, devoir: { ...propose, id: local.id, fait: Boolean(local.fait || recu.fait) }, sansCours });
+      else actions.push({ type: recu.fait && !local.fait ? 'fait' : 'inchange', recu, existant: local });
     } else {
-      const double = manuels.find((d) => !relies.has(d.id) && d.matiere === cle && d.pour === recu.pour);
-      if (double) {
-        relies.add(double.id);
-        actions.push({
-          type: 'relier', recu, existant: double, devoir: { ...propose, id: double.id, fait: double.fait || recu.fait }, sansCours,
-          idNouveau: `${prefixe}-${recu.origineId}`,
-        });
-      } else {
-        actions.push({ type: 'nouveau', recu, devoir: { ...propose, id: `${prefixe}-${recu.origineId}` }, sansCours });
-      }
+      const aCote = manuels.filter((d) => d.matiere === cle && d.pour === recu.pour);
+      actions.push({ type: 'nouveau', recu, devoir: { ...propose, id: `${prefixe}-${recu.origineId}` }, sansCours, aCote });
     }
   }
 
   const resume = {};
   for (const a of actions) resume[a.type] = (resume[a.type] ?? 0) + 1;
-  resume.sansCours = actions.filter((a) => a.sansCours && ['nouveau', 'relier', 'modifie', 'conflit'].includes(a.type)).length;
+  resume.sansCours = actions.filter((a) => a.sansCours).length;
   return { actions, resume };
 }
 
-// --- Ce que l'élève a choisi, en écritures pour le stockage ---
-
-// Empreinte de copie d'un devoir dont l'élève a gardé son propre texte :
-// elle ne correspond à aucun texte, donc toute nouvelle version reçue sera
-// présentée comme un conflit au lieu de l'écraser.
-export const COPIE_GARDEE = 'texte-garde';
-
-// `choix[i]` pour l'action i (par défaut, la proposition la plus prudente) :
-//   nouveau, modifie, fait : true (par défaut) ou false ;
-//   relier  : 'garder' (par défaut : son texte, relié au devoir reçu), 'remplacer', 'deux' ;
-//   conflit : 'garder' (par défaut) ou 'remplacer'.
-export function ecrituresDepuisChoix(actions, choix = {}) {
+// --- Écritures pour le stockage (sans question à l'élève) ---
+//   ajouter   : nouveau devoir ;
+//   remplacer : la partie venue du service est réécrite (pas la note, ni le
+//               jour de travail ; « fait » ne se décoche pas) ;
+//   fait      : coché.
+export function ecrituresImport(actions) {
   const ecritures = [];
-  actions.forEach((a, i) => {
-    const c = choix[i];
-    if (a.type === 'nouveau' && c !== false) ecritures.push({ op: 'ajouter', devoir: a.devoir });
-    else if (a.type === 'modifie' && c !== false) ecritures.push({ op: 'remplacer', devoir: a.devoir });
-    else if (a.type === 'fait' && c !== false) ecritures.push({ op: 'fait', id: a.existant.id });
-    else if (a.type === 'relier') {
-      if (c === 'remplacer') ecritures.push({ op: 'remplacer', devoir: a.devoir });
-      else if (c === 'deux') ecritures.push({ op: 'ajouter', devoir: { ...a.devoir, id: a.idNouveau, fait: a.recu.fait } });
-      else ecritures.push({ op: 'relier', devoir: { ...a.devoir, copieEmpreinte: COPIE_GARDEE } });
-    } else if (a.type === 'conflit') {
-      if (c === 'remplacer') ecritures.push({ op: 'remplacer', devoir: { ...a.devoir, fait: Boolean(a.existant.fait || a.recu.fait) } });
-      else {
-        ecritures.push({ op: 'vu', devoir: { id: a.existant.id, origineEmpreinte: a.devoir.origineEmpreinte } });
-        if (a.aCocher) ecritures.push({ op: 'fait', id: a.existant.id });
-      }
-    }
-  });
+  for (const a of actions) {
+    if (a.type === 'nouveau') ecritures.push({ op: 'ajouter', devoir: a.devoir });
+    else if (a.type === 'modifie') ecritures.push({ op: 'remplacer', devoir: a.devoir });
+    else if (a.type === 'fait') ecritures.push({ op: 'fait', id: a.existant.id });
+  }
   return ecritures;
 }

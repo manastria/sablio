@@ -10,7 +10,7 @@ import { evenementEnCours, majChampsEvenement, ouvrirEvenement, supprimerEveneme
 import { $, etat, journaliser, maintenant } from './commun.js';
 import { afficherDetail, ajoutEnCours, cleSeance, ouvrirAjout, reporter, saisie } from './devoirs.js';
 import { basculerDiscret, changerModeDiscret, discret } from './discret.js';
-import { actionsDonnees, preparerDemo, rafraichirDemoPerimee, rechargerTout, stockage } from './donnees.js';
+import { actionsDonnees, chargerDevoirs, preparerDemo, rafraichirDemoPerimee, rechargerTout, stockage } from './donnees.js';
 import { exportEmploiDuTemps, importEnCours, proposerImport, viderEmploiDuTemps } from './echange.js';
 import { categorieEnCours, cycleEnCours, majChampsSerie, majCycle, ouvrirCategorie, ouvrirCycle, ouvrirSerie, serieEnCours, supprimerCategorieEditee, supprimerSerieEditee } from './emploi-du-temps.js';
 import { importEd, ouvrirImportEd } from './import-ed.js';
@@ -342,7 +342,7 @@ const NOMS_ED = {
   svt: ['SVT', 'SCIENCES VIE & TERRE'], pc: ['PH-CH', 'PHYSIQUE-CHIMIE'], eps: ['EPS', 'ED.PHYSIQUE & SPORT.'],
   ap: ['A-PLA', 'ARTS PLASTIQUES'], mu: ['EDMUS', 'EDUCATION MUSICALE'], te: ['TECHN', 'TECHNOLOGIE'], '': ['DS', 'DEVOIR SURVEILLE'],
 };
-const essaiEd = { notes: [], devoirs: [] };
+const essaiEd = { notes: [], devoirs: [], manuel: null };
 const etapeEd = () => document.querySelector('#import-ed [data-etape]:not([hidden])')?.dataset.etape;
 async function attendreEtapeEd(...etapes) {
   for (let i = 0; i < 100 && !etapes.includes(etapeEd()); i++) await new Promise((r) => setTimeout(r, 50));
@@ -372,6 +372,7 @@ async function edPreparer() {
   }
   // Un devoir d'anglais saisi à la main : École Directe donne le même.
   const manuel = etat.devoirs.find((d) => d.matiere.cle === 'an' && !d.fait && !d.origine);
+  essaiEd.manuel = manuel ? { id: manuel.id, texte: manuel.texte } : null;
   essaiEd.devoirs = [
     { id: 9001, code: 'MATHS', matiere: 'MATHEMATIQUES', pour: prochainCoursEd('ma'), controle: true, html: '<p><strong>Contrôle</strong> sur le chapitre 4 : fractions et pourcentages.&nbsp;</p>' },
     { id: 9002, code: 'FRANC', matiere: 'FRANCAIS', pour: prochainCoursEd('fr', 2), html: '<p>Lire la suite du roman :</p><table><tr><td>Chapitre 4</td><td>p. 41 à 58</td></tr></table>' },
@@ -414,25 +415,55 @@ async function edRepondre() {
     : `matières : ÉCHEC (étape ${e}, ${$('#ed-erreur').textContent})`);
 }
 
+const devoirEd = (id) => etat.devoirs.find((d) => d.id === `ed-${id}`);
+
+// Matières validées : l'import se fait sans autre question (lecture seule).
 async function edMatieres() {
   soumettreEd('matieres');
-  const e = await attendreEtapeEd('revue');
+  const e = await attendreEtapeEd('fin');
   const r = importEd.plan?.resume ?? {};
-  const attendu = r.nouveau === 4 && r.relier === 1 && r.sansMatiere === 1 && r.sansCours === 1;
-  essaiEd.notes.push(`validation ${e === 'revue' ? '' : 'NON affichée '}: ${r.nouveau ?? 0} nouveaux, ${r.relier ?? 0} à relier, ${r.sansMatiere ?? 0} ignoré, ${r.sansCours ?? 0} sans cours${attendu ? '' : ' (attendu 4, 1, 1, 1 : ÉCHEC)'}`);
+  const attendu = r.nouveau === 5 && r.sansMatiere === 1 && r.sansCours === 1 && $('#ed-revue').querySelectorAll('.ed-devoir').length === 5;
+  essaiEd.notes.push(`import ${e === 'fin' ? 'direct' : `NON fait (étape ${e})`} : ${r.nouveau ?? 0} nouveaux, ${r.sansMatiere ?? 0} ignoré, ${r.sansCours ?? 0} sans cours${attendu ? '' : ' (attendu 5, 1, 1 : ÉCHEC)'}`);
+  const maths = devoirEd(9001);
+  const svt = devoirEd(9004);
+  const ok = maths?.controle && maths.seance && maths.origine === 'ecoledirecte' && svt && !svt.seance && devoirEd(9005)?.fait && !devoirEd(9006);
+  essaiEd.notes.push(`devoirs importés : ${ok ? 'contrôle, rattachement et « fait » repris' : 'ÉCHEC (contrôle, rattachement ou fait)'}`);
+  // Le devoir d'anglais saisi à la main reste à part, intact ; le reçu est ajouté à côté.
+  if (essaiEd.manuel) {
+    const manuel = etat.devoirs.find((d) => d.id === essaiEd.manuel.id);
+    const aCote = importEd.plan.actions.find((a) => String(a.recu.origineId) === '9003')?.aCote?.length === 1;
+    const intact = manuel && manuel.texte === essaiEd.manuel.texte && !manuel.origine && devoirEd(9003) && aCote;
+    essaiEd.notes.push(`devoir saisi à la main pour le même cours : ${intact ? 'gardé à part, signalé dans le bilan' : 'ÉCHEC (fusionné, modifié ou non signalé)'}`);
+  }
 }
 
-async function edImporterEtReimporter() {
-  soumettreEd('importer');
-  await attendreEtapeEd('fin');
-  const imp = (id) => etat.devoirs.find((d) => d.id === `ed-${id}`);
-  const maths = imp(9001);
-  const svt = imp(9004);
-  const ok = maths?.controle && maths.seance && svt && !svt.seance && imp(9005)?.fait && !imp(9006) && importEd.termine?.relier === 1;
-  essaiEd.notes.push(`import : ${$('#ed-fin').textContent}${ok ? '' : ' (contrôle, rattachement ou relié : ÉCHEC)'}`);
+// La note de l'élève sur un devoir importé : fenêtre en lecture seule + note.
+async function edNote() {
   $('#import-ed').close();
+  afficherDetail('ed-9002');
+  const bouton = $('#detail-modifier').textContent;
+  actions['modifier-devoir']();
+  const enNote = $('#ajout').open && !$('#ajout-source').hidden && $('#ajout-rendu').hidden && /roman/.test($('#ajout-source-contenu').textContent);
+  essaiEd.notes.push(`note : bouton « ${bouton} », fenêtre ${enNote ? 'texte du professeur en lecture seule + note' : 'NORMALE (ÉCHEC)'}`);
+  $('#ajout-texte').innerHTML = '<p>Chapitre 4 déjà lu dans le car, il reste <strong>p. 52 à 58</strong>.</p>';
+}
 
-  // Second import : appareil retenu, matières retenues : rien de nouveau.
+async function edNoteEnregistrer() {
+  $('#ajout form').requestSubmit($('#ajout-valider'));
+  await ajoutEnCours;
+  let d = devoirEd(9002);
+  const texte = d?.texte;
+  // Le stockage refuse de modifier le texte d'un devoir importé.
+  await stockage.modifier({ id: d.id, matiere: d.matiere.cle, texte: 'changé à la main', contenu: null, pour: edt.isoLocal(d.pour), serie: d.serie, dateOrigine: d.dateOrigine });
+  await chargerDevoirs();
+  d = devoirEd(9002);
+  const ok = /p\. 52 à 58/.test(d?.noteTexte ?? '') && d.texte === texte && $('#detail').open && !$('#detail-note').hidden;
+  essaiEd.notes.push(`note ${ok ? 'enregistrée, texte du professeur intact' : `ÉCHEC (note « ${d?.noteTexte} », texte « ${d?.texte} »)`}`);
+  afficherDetail(d.id);
+}
+
+async function edReimporter() {
+  $('#detail').close();
   const reimporter = async () => {
     await ouvrirImportEd();
     if (!$('#ed-identifiants').hidden) {
@@ -440,23 +471,21 @@ async function edImporterEtReimporter() {
       $('#ed-mot-de-passe').value = 'essai';
     }
     soumettreEd('connecter');
-    return attendreEtapeEd('revue', 'question', 'matieres', 'connexion');
+    return attendreEtapeEd('fin', 'question', 'matieres', 'connexion');
   };
+  // Second import : appareil retenu, matières retenues : rien de nouveau, aucune question.
   let e = await reimporter();
-  essaiEd.notes.push(`second import : ${e === 'revue' && $('#ed-importer').hidden ? 'sans question, rien de nouveau' : `ÉCHEC (étape ${e}, ${$('#ed-resume').textContent})`}`);
+  const rien = e === 'fin' && !Object.keys(importEd.termine ?? { x: 1 }).length;
+  essaiEd.notes.push(`second import : ${rien ? 'sans question, rien de nouveau' : `ÉCHEC (étape ${e}, ${$('#ed-fin').textContent})`}`);
   $('#import-ed').close();
 
-  // Le professeur modifie un devoir : proposé en mise à jour, appliqué.
+  // Le professeur modifie un devoir : réécrit sans question, la note de l'élève reste.
   essaiEd.devoirs = essaiEd.devoirs.map((d) => (d.id === 9002 ? { ...d, html: '<p>Lire la suite du roman : chapitres 4 et 5</p>' } : d));
   await window.sablio.ecoleDirecte.essai({ devoirs: essaiEd.devoirs });
   e = await reimporter();
-  const modifie = importEd.plan?.resume.modifie === 1;
-  if (e === 'revue') {
-    soumettreEd('importer');
-    await attendreEtapeEd('fin');
-  }
-  const texte = imp(9002)?.texte ?? '';
-  essaiEd.notes.push(`modifié par le professeur : ${modifie && /chapitres 4 et 5/.test(texte) ? 'proposé et mis à jour' : `ÉCHEC (${e}, « ${texte} »)`}`);
+  const d = devoirEd(9002);
+  const ok = e === 'fin' && importEd.termine?.remplacer === 1 && /chapitres 4 et 5/.test(d?.texte ?? '') && /p\. 52 à 58/.test(d?.noteTexte ?? '');
+  essaiEd.notes.push(`modifié par le professeur : ${ok ? 'réécrit sans question, note gardée' : `ÉCHEC (${e}, « ${d?.texte} », note « ${d?.noteTexte} »)`}`);
   $('#import-ed').close();
   journaliser(`Essai École Directe : ${essaiEd.notes.join(' ; ')}`);
 }
@@ -516,5 +545,7 @@ window.sablioEssais = {
   edConnecter,
   edRepondre,
   edMatieres,
-  edImporterEtReimporter,
+  edNote,
+  edNoteEnregistrer,
+  edReimporter,
 };

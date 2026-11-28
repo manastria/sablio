@@ -91,6 +91,8 @@ export async function chargerDevoirs() {
       contenu: l.contenu ?? null,
       controle: Boolean(l.controle),
       origine: l.origine ?? null,
+      note: l.note ?? null,
+      noteTexte: l.note ? texteBrut(l.note) : '',
       matiere: edt.categorie(l.matiere) ?? { cle: l.matiere, nom: l.matiere, court: '?', picto: '❔', couleur: GRIS },
     };
     // Le devoir suit son cours ; sans cours retrouvé, il garde sa date.

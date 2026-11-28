@@ -92,13 +92,14 @@ test('nouveau devoir rattaché au cours de la matière ce jour-là', () => {
   assert.deepEqual(resume, { nouveau: 1, sansCours: 0 });
   const { devoir } = actions[0];
   assert.deepEqual(
-    { ...devoir, origineEmpreinte: typeof devoir.origineEmpreinte, copieEmpreinte: typeof devoir.copieEmpreinte },
+    { ...devoir, origineEmpreinte: typeof devoir.origineEmpreinte },
     {
       id: 'ed-1', matiere: 'ma', texte: 'Ex. 49 p. 51', contenu: '<p>Ex. 49&nbsp;p. 51</p>', pour: '2026-11-24',
       serie: 's-ma-2-10:10', dateOrigine: '2026-11-24', fait: true, controle: true,
-      origine: 'ecoledirecte', origineId: '1', origineEmpreinte: 'string', copieEmpreinte: 'string',
+      origine: 'ecoledirecte', origineId: '1', origineEmpreinte: 'string',
     },
   );
+  assert.deepEqual(actions[0].aCote, []);
 });
 
 test('devoir pour un jour sans cours de la matière : importé avec sa date, signalé', () => {
@@ -116,18 +117,20 @@ test('matière sans correspondance : rien n’est proposé tant qu’elle n’es
   assert.equal(actions[0].devoir, undefined);
 });
 
-test('devoir déjà saisi à la main (même matière, même jour) : proposé à relier, une seule fois', () => {
+test('devoir déjà saisi à la main pour ce cours : les deux restent, rien n’est fusionné', () => {
   const manuel = { id: 'm1', matiere: 'an', pour: '2026-11-26', texte: 'workbook p. 12', fait: false, supprime: 0 };
   const { actions } = planifier([
-    recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26', fait: true }),
+    recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' }),
     recu({ origineId: '8', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26', html: '<p>Apprendre le vocabulaire</p>' }),
   ], [manuel]);
-  assert.deepEqual(actions.map((a) => a.type), ['relier', 'nouveau']);
-  assert.equal(actions[0].existant, manuel);
-  assert.deepEqual([actions[0].devoir.id, actions[0].devoir.origineId, actions[0].devoir.fait], ['m1', '7', true]);
+  assert.deepEqual(actions.map((a) => a.type), ['nouveau', 'nouveau']);
+  assert.deepEqual(actions.map((a) => a.devoir.id), ['ed-7', 'ed-8']);
+  // Signalé pour information seulement.
+  assert.deepEqual(actions.map((a) => a.aCote), [[manuel], [manuel]]);
+  assert.deepEqual(imp.ecrituresImport(actions).map((e) => [e.op, e.devoir.id]), [['ajouter', 'ed-7'], ['ajouter', 'ed-8']]);
 });
 
-test('déjà importé : inchangé, coché là-bas, modifié là-bas, modifié des deux côtés, supprimé ici', () => {
+test('déjà importé : inchangé, coché là-bas, modifié là-bas, supprimé ici', () => {
   // Ce que l'import aurait écrit la première fois.
   const ecrit = (x) => {
     const { devoir } = planifier([recu(x)]).actions[0];
@@ -136,7 +139,6 @@ test('déjà importé : inchangé, coché là-bas, modifié là-bas, modifié de
   const intact = ecrit({ origineId: '1' });
   const coche = ecrit({ origineId: '2' });
   const changeLa = ecrit({ origineId: '3' });
-  const changeDesDeux = { ...ecrit({ origineId: '4' }), texte: 'Ex. 49 p. 51 (fini en classe)', contenu: '<p>Ex. 49 p. 51 (fini en classe)</p>' };
   const supprime = { ...ecrit({ origineId: '5' }), supprime: 1 };
   const faitIci = { ...ecrit({ origineId: '6' }), fait: true };
 
@@ -144,55 +146,40 @@ test('déjà importé : inchangé, coché là-bas, modifié là-bas, modifié de
     recu({ origineId: '1' }),
     recu({ origineId: '2', fait: true }),
     recu({ origineId: '3', html: '<p>Ex. 49 et 50 p. 51</p>' }),
-    recu({ origineId: '4', html: '<p>Ex. 49 et 50 p. 51</p>' }),
     recu({ origineId: '5', html: '<p>Ex. 49 et 50 p. 51</p>' }),
     recu({ origineId: '6', pour: '2026-11-26' }),
-  ], [intact, coche, changeLa, changeDesDeux, supprime, faitIci]);
+  ], [intact, coche, changeLa, supprime, faitIci]);
 
-  assert.deepEqual(actions.map((a) => a.type), ['inchange', 'fait', 'modifie', 'conflit', 'supprime', 'modifie']);
-  assert.deepEqual(resume, { inchange: 1, fait: 1, modifie: 2, conflit: 1, supprime: 1, sansCours: 0 });
+  assert.deepEqual(actions.map((a) => a.type), ['inchange', 'fait', 'modifie', 'supprime', 'modifie']);
+  assert.deepEqual(resume, { inchange: 1, fait: 1, modifie: 2, supprime: 1, sansCours: 0 });
   // Mise à jour : même identifiant, nouveau texte ; « fait » ne se décoche jamais.
   assert.deepEqual([actions[2].devoir.id, actions[2].devoir.texte], [changeLa.id, 'Ex. 49 et 50 p. 51']);
-  assert.equal(actions[5].devoir.fait, true);
+  assert.equal(actions[4].devoir.fait, true);
   // Date changée là-bas : nouveau rattachement (jeudi 11 h 05).
-  assert.deepEqual([actions[5].devoir.pour, actions[5].devoir.serie], ['2026-11-26', 's-ma-4-11:05']);
-  // Conflit : la version de Sablio est gardée telle quelle (l'élève choisira).
-  assert.equal(actions[3].existant.texte, 'Ex. 49 p. 51 (fini en classe)');
+  assert.deepEqual([actions[4].devoir.pour, actions[4].devoir.serie], ['2026-11-26', 's-ma-4-11:05']);
+  assert.deepEqual(imp.ecrituresImport(actions).map((e) => [e.op, e.id ?? e.devoir.id]),
+    [['fait', coche.id], ['remplacer', changeLa.id], ['remplacer', faitIci.id]]);
+});
+
+test('lecture seule : la version du professeur remplace la copie, sans question', () => {
+  // Copie de Sablio sans empreinte (base d'avant la lecture seule) ou matière
+  // associée autrement depuis : réécrite, même si rien n'a changé là-bas.
+  const deja = { ...planifier([recu({ origineId: '1' })]).actions[0].devoir, supprime: 0 };
+  const ancien = { ...deja, origineEmpreinte: null, texte: 'modifié par l’élève' };
+  assert.equal(planifier([recu({ origineId: '1' })], [ancien]).actions[0].type, 'modifie');
+  assert.equal(planifier([recu({ origineId: '1' })], [ancien]).actions[0].devoir.texte, 'Ex. 49 p. 51');
+  const ailleurs = imp.planifierImport({
+    devoirs: [recu({ origineId: '1' })], existants: [deja], coursSablio, nettoyer,
+    correspondances: { MATHS: { matiere: 'MATHEMATIQUES', cle: 'sm' } },
+  });
+  assert.deepEqual([ailleurs.actions[0].type, ailleurs.actions[0].devoir.matiere], ['modifie', 'sm']);
+  // L'écriture ne porte que sur la partie venue du service : ni note, ni jour de travail.
+  const [ecriture] = imp.ecrituresImport(ailleurs.actions);
+  assert.equal(ecriture.op, 'remplacer');
+  assert.ok(!('note' in ecriture.devoir) && !('aFaireLe' in ecriture.devoir));
 });
 
 test('devoir sans texte : un texte de repli, pas de contenu vide', () => {
   const { devoir } = planifier([recu({ html: '<p>&nbsp;</p>' })]).actions[0];
   assert.deepEqual([devoir.texte, devoir.contenu], ['Voir le cahier de textes', null]);
-});
-
-test('choix de l’élève en écritures : par défaut la proposition prudente', () => {
-  const manuel = { id: 'm1', matiere: 'an', pour: '2026-11-26', texte: 'workbook p. 12', fait: false, supprime: 0 };
-  const deja = { ...planifier([recu({ origineId: '9' })]).actions[0].devoir, supprime: 0, texte: 'modifié ici', contenu: 'modifié ici' };
-  const { actions } = planifier([
-    recu({ origineId: '1' }),
-    recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' }),
-    recu({ origineId: '9', html: '<p>Changé là-bas</p>', fait: true }),
-  ], [manuel, deja]);
-  assert.deepEqual(actions.map((a) => a.type), ['nouveau', 'relier', 'conflit']);
-
-  const parDefaut = imp.ecrituresDepuisChoix(actions);
-  assert.deepEqual(parDefaut.map((e) => e.op), ['ajouter', 'relier', 'vu', 'fait']);
-  assert.equal(parDefaut[1].devoir.id, 'm1');
-  assert.equal(parDefaut[1].devoir.copieEmpreinte, imp.COPIE_GARDEE);
-  assert.deepEqual(parDefaut[2].devoir, { id: deja.id, origineEmpreinte: actions[2].devoir.origineEmpreinte });
-
-  const autres = imp.ecrituresDepuisChoix(actions, { 0: false, 1: 'deux', 2: 'remplacer' });
-  assert.deepEqual(autres.map((e) => [e.op, e.devoir.id]), [['ajouter', 'ed-7'], ['remplacer', deja.id]]);
-  assert.equal(autres[1].devoir.fait, true);
-  assert.deepEqual(imp.ecrituresDepuisChoix(actions, { 1: 'remplacer' })[1].devoir.texte, 'Ex. 49 p. 51');
-});
-
-test('devoir relié en gardant son texte : une nouvelle version reçue devient un conflit, pas un écrasement', () => {
-  const manuel = { id: 'm1', matiere: 'an', pour: '2026-11-26', texte: 'workbook p. 12', fait: false, supprime: 0 };
-  const premier = planifier([recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' })], [manuel]);
-  const [{ devoir: relie }] = imp.ecrituresDepuisChoix(premier.actions);
-  // Ce que le stockage garde : son texte, et les champs d'origine.
-  const apres = { ...manuel, origine: relie.origine, origineId: relie.origineId, origineEmpreinte: relie.origineEmpreinte, copieEmpreinte: relie.copieEmpreinte };
-  assert.equal(planifier([recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26' })], [apres]).actions[0].type, 'inchange');
-  assert.equal(planifier([recu({ origineId: '7', code: 'AGL1', matiere: 'ANGLAIS LV1', pour: '2026-11-26', html: '<p>Nouveau</p>' })], [apres]).actions[0].type, 'conflit');
 });

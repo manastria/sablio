@@ -2,7 +2,7 @@
 // La version est dans PRAGMA user_version. Partagé par le worker de stockage
 // et par les tests (tests/schema.test.mjs, avec le SQLite de Node).
 
-export const VERSION = 9;
+export const VERSION = 10;
 export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS devoir (
     id TEXT PRIMARY KEY,
@@ -115,6 +115,18 @@ export const MIGRATIONS = {
     ALTER TABLE devoir ADD COLUMN origine_empreinte TEXT;
     ALTER TABLE devoir ADD COLUMN copie_empreinte TEXT;
     CREATE UNIQUE INDEX devoir_origine ON devoir (origine, origine_id) WHERE origine_id IS NOT NULL;
+  `,
+  // 10 : un devoir importé est en lecture seule ; l'élève y ajoute sa note.
+  // Plus de fusion avec les devoirs saisis à la main : ceux qui avaient été
+  // reliés à un devoir reçu (empreinte « texte-garde ») redeviennent les
+  // siens, le devoir reçu reviendra à part au prochain import. Les autres
+  // devoirs importés seront réécrits avec le texte du professeur.
+  10: `
+    ALTER TABLE devoir ADD COLUMN note TEXT;
+    UPDATE devoir SET origine = NULL, origine_id = NULL, origine_empreinte = NULL, controle = NULL
+      WHERE copie_empreinte = 'texte-garde' AND supprime = 0;
+    UPDATE devoir SET origine_empreinte = NULL WHERE origine_id IS NOT NULL;
+    ALTER TABLE devoir DROP COLUMN copie_empreinte;
   `,
 };
 

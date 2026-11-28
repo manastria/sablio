@@ -217,14 +217,15 @@
   </dialog>
 
   <!-- Devoirs d'École Directe (version Windows) : connexion, question de
-       sécurité, matières (la première fois), puis validation. Une étape à la
-       fois ; rien n'est écrit avant « Importer ». -->
+       sécurité, matières (la première fois), puis import et bilan. Une étape à
+       la fois. Les devoirs reçus sont en lecture seule : ils sont écrits (ou
+       réécrits) sans question, ceux de l'élève ne sont pas touchés. -->
   <dialog id="import-ed" class="large" aria-labelledby="import-ed-titre">
     <form method="dialog" class="formulaire" novalidate>
       <h2 id="import-ed-titre">Devoirs d’École Directe</h2>
 
       <div data-etape="connexion" class="formulaire">
-        <p>Sablio lit le cahier de textes et range chaque devoir sur le cours de ton emploi du temps. Tu vérifies avant que rien ne soit ajouté.</p>
+        <p>Sablio lit le cahier de textes et range chaque devoir sur le cours de ton emploi du temps. Ces devoirs restent tels que le professeur les a écrits, mis à jour à chaque fois ; tu peux y ajouter ta note. Les devoirs que tu as notés toi-même ne sont pas touchés.</p>
         <p class="vide" id="ed-compte" hidden></p>
         <div class="formulaire" id="ed-identifiants">
           <label>Identifiant École Directe <input id="ed-identifiant" autocomplete="username" spellcheck="false"></label>
@@ -274,21 +275,13 @@
         </div>
       </div>
 
-      <div data-etape="revue" class="formulaire" hidden>
-        <p id="ed-resume"></p>
+      <div data-etape="fin" class="formulaire" hidden>
+        <p id="ed-fin" role="status"></p>
         <div id="ed-revue" class="ed-revue"></div>
         <div class="ligne boutons">
-          <button value="importer" class="mise-en-avant" id="ed-importer">Importer</button>
-          <button value="annuler">Annuler</button>
+          <button value="annuler" class="mise-en-avant">Fermer</button>
           <span class="espace"></span>
           <button type="button" class="lien" data-action="ed-matieres">Matières…</button>
-        </div>
-      </div>
-
-      <div data-etape="fin" class="formulaire" hidden>
-        <p id="ed-fin"></p>
-        <div class="ligne boutons">
-          <button value="annuler" class="mise-en-avant">Fermer</button>
         </div>
       </div>
     </form>
@@ -456,7 +449,7 @@
   <dialog id="ajout" class="large" aria-labelledby="ajout-titre">
     <form method="dialog" class="formulaire">
       <h2 id="ajout-titre">Nouveau devoir</h2>
-      <fieldset class="rendu">
+      <fieldset class="rendu" id="ajout-rendu">
         <legend>À rendre</legend>
         <div class="choix-jours" id="ajout-jours" role="radiogroup" aria-label="Jour"></div>
         <label class="autre-date">Autre date <input type="date" id="ajout-date"></label>
@@ -464,6 +457,11 @@
         <p class="erreur" id="ajout-erreur-rendu" hidden>Choisissez le cours où le rendre, ou « Sans cours précis ».</p>
       </fieldset>
       <label id="ajout-champ-matiere">Matière <select id="ajout-matiere"></select></label>
+      <!-- Devoir importé : le texte du professeur, à lire ou copier ; seule la note se modifie. -->
+      <div class="champ" id="ajout-source" hidden>
+        <span class="libelle source-devoir" id="ajout-source-libelle"></span>
+        <div class="contenu detail-contenu lecture-seule" id="ajout-source-contenu"></div>
+      </div>
       <div class="champ">
         <span class="libelle" id="ajout-texte-libelle">Travail</span>
         <div class="barre-outils" role="toolbar" aria-label="Mise en forme">
@@ -530,12 +528,17 @@
         <p class="detail-echeance" id="detail-echeance"></p>
       </div>
     </div>
+    <p class="source-devoir" id="detail-source" hidden></p>
     <div class="contenu detail-contenu" id="detail-contenu"></div>
+    <div class="detail-note" id="detail-note" hidden>
+      <p class="etiquette">Ma note</p>
+      <div class="contenu" id="detail-note-contenu"></div>
+    </div>
     <dl class="detail-infos" id="detail-infos"></dl>
     <div class="ligne boutons">
       <label class="bascule-fait"><input type="checkbox" id="detail-fait"> Fait</label>
       <span class="espace"></span>
-      <button type="button" data-action="modifier-devoir">Modifier</button>
+      <button type="button" data-action="modifier-devoir" id="detail-modifier">Modifier</button>
       <button type="button" data-action="supprimer-devoir">Supprimer</button>
       <button type="button" class="mise-en-avant" data-action="fermer-detail" autofocus>Fermer</button>
     </div>

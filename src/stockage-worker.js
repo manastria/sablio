@@ -109,11 +109,11 @@ function compter() {
 function insererDevoir(d) {
   db.exec({
     sql: `INSERT INTO devoir (id, matiere, texte, contenu, pour, serie, date_origine, a_faire_le, fait, controle,
-            origine, origine_id, origine_empreinte, copie_empreinte, modifie_le)
+            origine, origine_id, origine_empreinte, note, modifie_le)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     bind: [d.id, d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null,
       d.fait ? 1 : 0, d.controle ? 1 : null, d.origine ?? null, d.origineId ?? null, d.origineEmpreinte ?? null,
-      d.copieEmpreinte ?? null, Date.now()],
+      d.note ?? null, Date.now()],
   });
 }
 
@@ -158,26 +158,25 @@ const operations = {
   devoirs() {
     return db.selectObjects(
       `SELECT id, matiere, texte, contenu, pour, fait, serie, date_origine AS dateOrigine, a_faire_le AS aFaireLe,
-              controle, origine, origine_id AS origineId
+              controle, origine, origine_id AS origineId, note
        FROM devoir WHERE supprime = 0 ORDER BY pour, rowid`,
     ).map((d) => ({ ...d, controle: Boolean(d.controle) }));
   },
 
   // Pour un import : tous les devoirs, supprimés compris (un devoir importé
-  // puis supprimé ne doit pas revenir), avec leurs empreintes.
+  // puis supprimé ne doit pas revenir), avec l'empreinte de la version reçue.
   devoirsPourImport() {
     return db.selectObjects(
-      `SELECT id, matiere, texte, contenu, pour, fait, supprime, origine, origine_id AS origineId,
-              origine_empreinte AS origineEmpreinte, copie_empreinte AS copieEmpreinte
+      `SELECT id, matiere, texte, pour, fait, supprime, origine, origine_id AS origineId,
+              origine_empreinte AS origineEmpreinte
        FROM devoir`,
     );
   },
 
-  // Import validé par l'élève, tout ou rien. Écritures (import-devoirs.js) :
+  // Import, tout ou rien. Écritures (ecrituresImport, import-devoirs.js) :
   //   ajouter   : nouveau devoir ;
-  //   remplacer : le devoir prend la version reçue (« fait » ne se décoche pas) ;
-  //   relier    : un devoir saisi à la main devient le devoir reçu, texte gardé ;
-  //   vu        : version reçue vue mais refusée (conflit, on garde la sienne) ;
+  //   remplacer : la partie venue du service est réécrite ; la note et le
+  //               jour de travail de l'élève restent, « fait » ne se décoche pas ;
   //   fait      : coché.
   importerDevoirs({ ecritures }) {
     const maintenant = Date.now();
@@ -188,19 +187,11 @@ const operations = {
         else if (op === 'remplacer') {
           db.exec({
             sql: `UPDATE devoir SET matiere = ?, texte = ?, contenu = ?, pour = ?, serie = ?, date_origine = ?,
-                    fait = max(fait, ?), controle = ?, origine = ?, origine_id = ?, origine_empreinte = ?,
-                    copie_empreinte = ?, modifie_le = ? WHERE id = ?`,
+                    fait = max(fait, ?), controle = ?, origine_empreinte = ?, modifie_le = ?
+                  WHERE id = ? AND origine = ? AND origine_id = ?`,
             bind: [d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.fait ? 1 : 0,
-              d.controle ? 1 : null, d.origine, d.origineId, d.origineEmpreinte, d.copieEmpreinte, maintenant, d.id],
+              d.controle ? 1 : null, d.origineEmpreinte, maintenant, d.id, d.origine, d.origineId],
           });
-        } else if (op === 'relier') {
-          db.exec({
-            sql: `UPDATE devoir SET fait = max(fait, ?), controle = ?, origine = ?, origine_id = ?, origine_empreinte = ?,
-                    copie_empreinte = ?, modifie_le = ? WHERE id = ?`,
-            bind: [d.fait ? 1 : 0, d.controle ? 1 : null, d.origine, d.origineId, d.origineEmpreinte, d.copieEmpreinte, maintenant, d.id],
-          });
-        } else if (op === 'vu') {
-          db.exec({ sql: 'UPDATE devoir SET origine_empreinte = ?, modifie_le = ? WHERE id = ?', bind: [d.origineEmpreinte, maintenant, d.id] });
         } else if (op === 'fait') {
           db.exec({ sql: 'UPDATE devoir SET fait = 1, modifie_le = ? WHERE id = ?', bind: [maintenant, id] });
         } else {
@@ -321,11 +312,22 @@ const operations = {
     return true;
   },
 
+  // Un devoir importé n'est pas modifiable (lecture seule) : voir annoter.
   modifier({ devoir: d }) {
     db.exec({
       sql: `UPDATE devoir SET matiere = ?, texte = ?, contenu = ?, pour = ?, serie = ?, date_origine = ?,
-            a_faire_le = ?, modifie_le = ? WHERE id = ?`,
+            a_faire_le = ?, modifie_le = ? WHERE id = ? AND origine_id IS NULL`,
       bind: [d.matiere, d.texte, d.contenu ?? null, d.pour, d.serie ?? null, d.dateOrigine ?? null, d.aFaireLe ?? null, Date.now(), d.id],
+    });
+    return true;
+  },
+
+  // Ce que l'élève ajoute à un devoir (importé surtout) : sa note (HTML
+  // nettoyé, null pour l'effacer) et son jour de travail.
+  annoter({ id, note, aFaireLe }) {
+    db.exec({
+      sql: 'UPDATE devoir SET note = ?, a_faire_le = ?, modifie_le = ? WHERE id = ?',
+      bind: [note ?? null, aFaireLe ?? null, Date.now(), id],
     });
     return true;
   },

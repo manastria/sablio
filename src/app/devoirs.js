@@ -11,6 +11,18 @@ import { rendre } from './rendu.js';
 
 // --- Devoirs ---
 
+// Devoir importé d'un autre service : en lecture seule (texte du professeur,
+// réécrit à chaque import), l'élève n'y ajoute que sa note.
+export const ORIGINES = { ecoledirecte: { court: 'ED', nom: 'École Directe', de: 'd’École Directe' } };
+export const origineDe = (d) => (d?.origine ? ORIGINES[d.origine] ?? { court: '↓', nom: d.origine, de: `de ${d.origine}` } : null);
+const CADENAS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.3 7.2V5.1a2.7 2.7 0 0 1 5.4 0v2.1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.8" y="7" width="10.4" height="7.6" rx="1.8" fill="currentColor"/></svg>';
+export function etiquetteImporte(d) {
+  const o = origineDe(d);
+  if (!o) return '';
+  const titre = `Venu ${o.de} : texte du professeur, en lecture seule`;
+  return `<span class="importe" role="img" aria-label="${echapper(titre)}" title="${echapper(titre)}">${CADENAS}${echapper(o.court)}</span>`;
+}
+
 // Une ligne de devoir. `precision` : sous le texte ; `droite` : l'échéance.
 export function ligneDevoir(d, { precision = '', droite = '', proche = false }) {
   const o = d.seance;
@@ -27,7 +39,7 @@ export function ligneDevoir(d, { precision = '', droite = '', proche = false }) 
       </label>
       <button type="button" class="devoir-ouvrir" data-ouvrir="${d.id}" title="Afficher le devoir">
         ${pastille(d.matiere)}
-        <span class="texte"><span class="resume">${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
+        <span class="texte"><span class="resume">${etiquetteImporte(d)}${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${d.noteTexte ? `<span class="note-eleve">Ma note : ${echapper(d.noteTexte)}</span>` : ''}${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
         ${droite ? `<span class="echeance${proche && !d.fait ? ' proche' : ''}">${echapper(droite)}</span>` : ''}
       </button>
     </div>${alerte}</li>`;
@@ -47,13 +59,21 @@ export function afficherDetail(id) {
   const soirs = d.fait ? '' : edt.soirsTexte(d.rendu, n);
   $('#detail-echeance').textContent = [edt.majuscule(edt.echeanceTexte(d.rendu, n, profil)), soirs].filter(Boolean).join(' · ');
   $('#detail-contenu').innerHTML = nettoyerHtml(d.contenu ?? htmlDepuisTexte(d.texte));
+  // Devoir importé : le texte du professeur en lecture seule, puis la note de l'élève.
+  const origine = origineDe(d);
+  $('#detail-source').hidden = !origine;
+  $('#detail-source').innerHTML = origine ? `${etiquetteImporte(d)} Texte du professeur sur ${echapper(origine.nom)}, en lecture seule : il est mis à jour à chaque import.` : '';
+  $('#detail-contenu').classList.toggle('lecture-seule', Boolean(origine));
+  $('#detail-note').hidden = !d.note;
+  $('#detail-note-contenu').innerHTML = d.note ? nettoyerHtml(d.note) : '';
+  $('#detail-modifier').textContent = !origine ? 'Modifier' : d.note ? 'Modifier ma note' : 'Ajouter une note';
   const o = d.seance;
   const infos = [['À rendre', [edt.majuscule(edt.dateLongue(d.rendu)), precisionRendu(d, n)].filter(Boolean).join(', ')]];
   if (o?.statut === 'annule') infos.push(['Attention', `cours annulé${o.motif ? ` (${o.motif})` : ''}`]);
   if (o?.statut === 'deplace') infos.push(['Cours déplacé', `prévu ${edt.dateLongue(o.origine.debut)} à ${edt.heureTexte(o.origine.debut)}`]);
   if (!o) infos.push(['Rattaché', 'à une date (pas à un cours)']);
   if (d.controle) infos.push(['Contrôle', 'annoncé par le professeur']);
-  if (d.origine === 'ecoledirecte') infos.push(['Venu de', 'cahier de textes d’École Directe']);
+  if (origine) infos.push(['Venu de', `cahier de textes ${origine.de}`]);
   if (d.aFaireLe) infos.push(['À faire', edt.quandTexte(d.aFaireLe, n, profil)]);
   remplirListe($('#detail-infos'), infos);
   const fait = $('#detail-fait');
@@ -121,6 +141,11 @@ export function seanceChoisie() {
 // Avec une séance (bouton « + » d'un cours) : devoir à rendre à ce cours.
 export function ouvrirAjout(devoir = null, occurrence = null) {
   if (!etat.devoirs) return;
+  if (origineDe(devoir)) {
+    ouvrirNote(devoir);
+    return;
+  }
+  modeNote(null);
   etat.edition = devoir?.id ?? null;
   const n = maintenant();
   const matiere = $('#ajout-matiere');
@@ -177,6 +202,40 @@ export function ouvrirAjout(devoir = null, occurrence = null) {
   plage.collapse(false);
   getSelection().removeAllRanges();
   getSelection().addRange(plage);
+}
+
+// Devoir importé : même fenêtre, mais le texte du professeur est seulement
+// affiché (on peut le copier) ; on écrit sa note et son jour de travail.
+// `devoir` null : retour à la saisie normale.
+function modeNote(devoir) {
+  const origine = origineDe(devoir);
+  $('#ajout-rendu').hidden = Boolean(origine);
+  $('#ajout-source').hidden = !origine;
+  $('#ajout-texte-libelle').textContent = origine ? 'Ma note' : 'Travail';
+  $('#ajout-texte').dataset.vide = origine
+    ? 'Une précision, ce que tu as déjà fait, une question pour le professeur…'
+    : 'Exercices 4 et 5 p. 82, ou le texte collé depuis l’ENT';
+  if (!origine) return;
+  $('#ajout-champ-matiere').hidden = true;
+  $('#ajout-source-libelle').innerHTML = `${etiquetteImporte(devoir)} ${echapper(devoir.matiere.nom)} · donné par le professeur sur ${echapper(origine.nom)}`;
+  $('#ajout-source-contenu').innerHTML = nettoyerHtml(devoir.contenu ?? htmlDepuisTexte(devoir.texte));
+}
+
+function ouvrirNote(devoir) {
+  etat.edition = devoir.id;
+  modeNote(devoir);
+  const editeur = $('#ajout-texte');
+  editeur.innerHTML = devoir.note ? nettoyerHtml(devoir.note) : '';
+  $('#ajout-erreur').hidden = true;
+  $('#ajout-erreur-rendu').hidden = true;
+  $('#ajout-afaire').value = devoir.aFaireLe ? edt.isoLocal(devoir.aFaireLe) : '';
+  $('#ajout-champ-afaire').hidden = !etat.reglages.aFaireLe && !devoir.aFaireLe;
+  $('#ajout-titre').textContent = devoir.note ? 'Modifier ma note' : 'Ajouter une note';
+  $('#ajout-valider').textContent = 'Enregistrer';
+  const dialogue = $('#ajout');
+  dialogue.returnValue = '';
+  dialogue.showModal();
+  editeur.focus();
 }
 
 export const devoirEnEdition = () => (etat.edition ? etat.devoirs?.find((d) => d.id === etat.edition) : null);
@@ -259,7 +318,28 @@ export function choisirJourSaisie(jour) {
   remplirSeances();
 }
 
+// La note d'un devoir importé (vide : effacée) et son jour de travail.
+async function enregistrerNote(id) {
+  const html = nettoyerHtml($('#ajout-texte').innerHTML);
+  const note = texteBrut(html) ? html : null;
+  const aFaireLe = (!$('#ajout-champ-afaire').hidden && $('#ajout-afaire').value) || null;
+  try {
+    await stockage.annoter(id, { note, aFaireLe });
+    await chargerDevoirs();
+    planifierSauvegarde();
+    journaliser(`Note ${note ? 'enregistrée' : 'effacée'} sur un devoir importé`);
+    afficherDetail(id);
+  } catch (e) {
+    journaliser(`Note : échec (${e.message})`);
+  }
+}
+
 export async function enregistrerAjout() {
+  const edite = devoirEnEdition();
+  if (origineDe(edite)) {
+    etat.edition = null;
+    return enregistrerNote(edite.id);
+  }
   const o = seanceChoisie();
   const serie = o?.serie ?? null;
   const dateOrigine = o?.dateOrigine ?? null;
@@ -332,6 +412,11 @@ export let ajoutEnCours = Promise.resolve();
 $('#ajout form').addEventListener('submit', (e) => {
   if (e.submitter?.value !== 'ok') {
     etat.edition = null;
+    return;
+  }
+  // Note d'un devoir importé : pas de cours à choisir, et elle peut être vide.
+  if (origineDe(devoirEnEdition())) {
+    ajoutEnCours = enregistrerAjout();
     return;
   }
   if (!saisie.seance) {
