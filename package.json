@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
-    "electron": "45.2.3"
+    "electron": "45.2.3",
+    "resedit": "3.1.1"
   }
 }
