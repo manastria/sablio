@@ -80,7 +80,7 @@ export function ligneDevoir(d, { precision = '', droite = '', proche = false }) 
       </label>
       <button type="button" class="devoir-ouvrir" data-ouvrir="${d.id}" title="Afficher le devoir">
         ${pastille(d.matiere)}
-        <span class="texte"><span class="resume">${etiquetteImporte(d)}${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${sousLigne}${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
+        <span class="texte"><span class="nom-matiere">${echapper(d.matiere.nom)}</span><span class="resume">${etiquetteImporte(d)}${d.controle ? '<span class="controle">Contrôle</span> ' : ''}${echapper(d.texte)}</span>${sousLigne}${precision ? `<span class="precision">${echapper(precision)}</span>` : ''}</span>
         ${droite ? `<span class="echeance${proche && !d.fait ? ' proche' : ''}">${echapper(droite)}</span>` : ''}
       </button>
       ${seulDuProf && !d.fait ? `<button type="button" class="noter" data-noter="${d.id}" title="Noter ce devoir moi-même">+ Mon devoir</button>` : ''}
