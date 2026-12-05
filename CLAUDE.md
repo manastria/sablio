@@ -35,4 +35,4 @@ Tout est en français : interface, code (noms, commentaires), documents, message
 
 ## Git et GitHub
 
-- Dépôt `manastria/sablio` (privé). Claude prépare tout en local et commite à chaque étape ; le mainteneur pousse lui-même.
+- Dépôt `manastria/sablio` (**public** : jamais de données réelles d’élève ni d’identifiants dans un commit). Claude prépare tout en local et commite à chaque étape ; le mainteneur pousse lui-même.

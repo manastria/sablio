@@ -157,7 +157,7 @@ Demande une nouvelle version dans `package.json` **et** `src/version.js` (`tests
 - **Tout en français** : interface, noms dans le code, commentaires, documents, messages de commit.
 - Messages de commit préfixés : `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
 - Un commit par étape cohérente ; `npm run verifier` doit passer avant.
-- Dépôt `manastria/sablio` (privé) : le mainteneur pousse lui-même.
+- Dépôt `manastria/sablio` (public, donc aucune donnée réelle d’élève ni identifiant dans un commit) : le mainteneur pousse lui-même.
 
 ## Dépannage
 
