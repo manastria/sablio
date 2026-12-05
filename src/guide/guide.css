@@ -1,7 +1,14 @@
-/* Guide de Sablio : une page de lecture, à l'identité manastria (voir ../sio-accueil/README.md) :
+/* Guide de Sablio : une page de lecture, à l'identité manastria (voir ../sio-accueil/CHARTE.md) :
    signature bleue et frise en tête ; la couleur de Sablio, le sable de son sablier,
    pour le bouton et les repères de titre, avec un texte foncé (le blanc y serait illisible). */
+/* Polices de la charte manastria (licence OFL, jointe dans polices/). */
+@font-face { font-family: "Atkinson Next"; font-weight: 700; font-display: swap; src: url(polices/atkinson-hyperlegible-next-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Next"; font-weight: 800; font-display: swap; src: url(polices/atkinson-hyperlegible-next-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-display: swap; src: url(polices/fira-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 700; font-display: swap; src: url(polices/fira-sans-latin-700-normal.woff2) format("woff2"); }
+
 :root {
+  --titres: "Atkinson Next", system-ui, sans-serif;
   --bleu: #1e486f;
   --creme: #f7f2e8;
   --sable: #e89618;
@@ -34,7 +41,7 @@ body {
   margin: 0;
   background: var(--fond);
   color: var(--texte);
-  font-family: system-ui, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  font-family: "Fira Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 17px;
   line-height: 1.55;
 }
@@ -45,6 +52,9 @@ main a, footer a { text-underline-offset: .18em; }
 .largeur, .sommaire, main, footer { max-width: 56rem; margin: 0 auto; padding: 0 1rem; }
 
 .reserve { position: absolute; }
+
+/* Les noms et les titres. */
+.signature a, .outil h1, .reduite b, h2, h3 { font-family: var(--titres); }
 
 /* En-tête : signature manastria, puis Sablio. */
 .haut { background: var(--bleu); color: #fff; }
