@@ -30,7 +30,7 @@ const dossierCaptures = (() => {
 })();
 
 // Les captures travaillent sur des données à part, recréées à chaque fois :
-// elles ne touchent pas à la base du prototype.
+// elles ne touchent pas à la base d’usage courant.
 if (dossierCaptures) {
   const donnees = path.join(dossierCaptures, 'donnees');
   fs.rmSync(donnees, { recursive: true, force: true });
@@ -46,7 +46,7 @@ function creerFenetre() {
     minWidth: 320,
     minHeight: 240,
     show: false,
-    title: 'Sablio – prototype',
+    title: 'Sablio',
     // Icône de la fenêtre et du bouton de la barre des tâches (sinon celle
     // d'Electron). Windows : le .ico, net à toutes les tailles.
     icon: path.join(__dirname, 'icones', process.platform === 'win32' ? 'sablio.ico' : 'icone-512.png'),
@@ -241,7 +241,7 @@ async function faireCaptures(dossier) {
   };
 
   // Captures propres (elles servent aussi au guide) : sans l'étiquette
-  // « heure simulée » du prototype.
+  // « heure simulée ».
   await page.executeJavaScript(`document.documentElement.dataset.capture = ''`);
   fenetre.setContentSize(1100, 720);
   // Lundi 23 novembre 2026 (semaine B).

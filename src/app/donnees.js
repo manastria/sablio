@@ -156,7 +156,7 @@ export async function sauvegarder(interactif) {
       return;
     }
     const octets = await stockage.exporter();
-    // Le nom suit la vraie date (pas l'heure simulée du prototype).
+    // Le nom suit la vraie date (pas l'heure simulée).
     const { nom, supprimees } = await sauvegarde.ecrireDuJour(dossier, octets, edt.isoLocal(new Date()));
     sauvegardeEtat.derniere = new Date();
     sauvegardeEtat.suspendue = false;

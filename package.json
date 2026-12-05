@@ -1,8 +1,8 @@
 {
   "name": "sablio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Sablio : se repérer dans sa journée, ses cours et ses devoirs (prototype)",
+  "description": "Sablio : se repérer dans sa journée, ses cours et ses devoirs",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

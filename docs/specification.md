@@ -81,7 +81,7 @@ Samedi 28 et dimanche 29 : rien de prévu
 
 Navigation : semaine précédente / « Cette semaine » / suivante (et flèches du clavier), « Aller à » comme dans la vue Jour. Titre en temps relatif (« Semaine prochaine · 30 novembre – 6 décembre »), total des devoirs de la semaine.
 
-Repris de MyDevoirs : semaine suivante affichée le week-end, numéro et lettre de semaine, « semaine prochaine » / « dans 3 semaines », saut à une date. Pas encore repris : le choix du premier jour de la semaine (le prototype commence le lundi).
+Repris de MyDevoirs : semaine suivante affichée le week-end, numéro et lettre de semaine, « semaine prochaine » / « dans 3 semaines », saut à une date. Pas encore repris : le choix du premier jour de la semaine (Sablio commence le lundi).
 
 ### Emploi du temps
 
@@ -179,7 +179,7 @@ Les cours et les devoirs utilisent la **même matière** : la changer à un endr
 
 Les matières et les activités sont rangées dans la même table, mais **séparées partout dans l'interface** : deux listes dans les réglages, deux groupes au choix, et pas de devoir possible sur une activité.
 
-Palette : une douzaine de couleurs nettement distinctes, chacune avec un texte lisible dessus (contraste WCAG AA, calcul déjà présent dans le prototype : `texteSur`). Couleur libre possible pour les plus âgés.
+Palette : une douzaine de couleurs nettement distinctes, chacune avec un texte lisible dessus (contraste WCAG AA, calcul déjà présent dans le code : `texteSur`). Couleur libre possible pour les plus âgés.
 
 ### Confidentialité des activités personnelles
 

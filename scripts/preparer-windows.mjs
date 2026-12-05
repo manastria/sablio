@@ -1,6 +1,6 @@
-// Prépare une version Windows portable du prototype dans dist/windows,
+// Prépare une version Windows portable dans dist/windows,
 // depuis Linux ou WSL : télécharge Electron pour Windows et y copie l'application.
-// Aucune installation : on lance dist/windows/Sablio-prototype.exe.
+// Aucune installation : on lance dist/windows/Sablio.exe.
 // L'exécutable d'Electron prend l'icône et le nom de Sablio (resedit, sans
 // Wine) : Explorateur, épingle de la barre des tâches, Gestionnaire des tâches.
 
@@ -20,7 +20,7 @@ const archive = await downloadArtifact({ version, artifactName: 'electron', plat
 fs.rmSync(destination, { recursive: true, force: true });
 fs.mkdirSync(destination, { recursive: true });
 execFileSync('unzip', ['-q', archive, '-d', destination]);
-const exe = path.join(destination, 'Sablio-prototype.exe');
+const exe = path.join(destination, 'Sablio.exe');
 fs.renameSync(path.join(destination, 'electron.exe'), exe);
 habiller(exe);
 
@@ -51,8 +51,8 @@ function habiller(fichier) {
     CompanyName: 'Sablio',
     FileVersion: paquet.version,
     ProductVersion: paquet.version,
-    InternalName: 'Sablio-prototype.exe',
-    OriginalFilename: 'Sablio-prototype.exe',
+    InternalName: 'Sablio.exe',
+    OriginalFilename: 'Sablio.exe',
     LegalCopyright: `Sablio ; Electron ${version}, licence MIT (voir LICENSE)`,
   });
   infos.setFileVersion(majeur, mineur, correctif, 0, langue.lang);

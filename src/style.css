@@ -115,7 +115,7 @@ select, input[type="datetime-local"] {
   padding: 0 0.6em;
 }
 .date { color: var(--texte-doux); font-size: 0.95em; white-space: nowrap; }
-/* Prototype : l'étiquette « heure simulée », à côté du carré de semaine. */
+/* Mise au point : l'étiquette « heure simulée », à côté du carré de semaine. */
 .horloge .simulee { align-self: center; white-space: nowrap; }
 /* Carré de semaine : numéro en haut, lettre du cycle en bas, aussi haut que l'heure et la date. */
 .carre-semaine { display: flex; }

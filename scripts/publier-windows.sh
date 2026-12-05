@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publie la version Windows portable sur GitHub : release vX.Y.Z (pré-version)
+# Publie la version Windows portable sur GitHub : release vX.Y.Z
 # avec l'archive, puis déplace le tag « release » (voir npm run etat).
 #
 #   scripts/publier-windows.sh --essai   # assemble l'archive, ne publie rien
@@ -34,11 +34,11 @@ mv "dist/$NOM" dist/windows
 echo "Archive : dist/$NOM.zip ($(du -h "dist/$NOM.zip" | cut -f1))"
 [ -z "$ESSAI" ] || exit 0
 
-gh release create "$TAG" "dist/$NOM.zip" -R "$DEPOT" --target "$(git rev-parse HEAD)" --prerelease \
-  --title "Sablio $VERSION (prototype Windows)" --notes-file - <<NOTES
-Version Windows portable du prototype Sablio $VERSION (Electron, x64).
+gh release create "$TAG" "dist/$NOM.zip" -R "$DEPOT" --target "$(git rev-parse HEAD)" --latest \
+  --title "Sablio $VERSION (Windows)" --notes-file - <<NOTES
+Version Windows portable de Sablio $VERSION (Electron, x64).
 
-**Installation** : décompresser l'archive, puis lancer \`Sablio-prototype.exe\`. Rien n'est installé sur la machine.
+**Installation** : décompresser l'archive, puis lancer \`Sablio.exe\`. Rien n'est installé sur la machine.
 
 **Attention** : l'exécutable n'est **pas signé**. Sur Windows 11, le Contrôle intelligent des applications le bloque (« Une stratégie de contrôle d'application a bloqué ce fichier »). Ne pas désactiver ce contrôle pour tester : il ne peut souvent pas être réactivé sans réinstaller Windows. La version recommandée reste l'application installable depuis https://sablio.manastria.fr/.
 

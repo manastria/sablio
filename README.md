@@ -4,7 +4,7 @@ Une application qui dit à l'élève : « voilà à quoi ressemble ta journée �
 
 En ligne : **https://sablio.manastria.fr/** (application web installable, hors ligne, données dans le navigateur, sauvegardes dans un dossier choisi).
 
-Sablio reprend l'idée de [MyDevoirs](https://github.com/manastria/mydevoirs), qui continue de son côté. C'est encore un **prototype** : il sert à juger l'ergonomie et la pile technique avant l'application définitive.
+Sablio reprend l'idée de [MyDevoirs](https://github.com/manastria/mydevoirs), qui continue de son côté.
 
 Documents :
 
@@ -89,7 +89,7 @@ Dans **Menu → Réglages → Réglages du profil** : mode discret manuel, autom
 
 **Menu → Réglages → Repartir de zéro (usage réel)** efface tout (devoirs, cours, activités, événements, vacances, réglages, code du verrou) et ne garde que la liste des matières ; la démonstration ne revient plus ensuite, même après un rechargement. Les sauvegardes des jours précédents restent dans le dossier.
 
-**Menu → À propos de Sablio → Mise au point… → Réinitialiser la démonstration** remplace les devoirs par ceux de la démonstration, recalculés à partir d'aujourd'hui (la démonstration est calée sur le jour où la base est créée ; au fil des semaines, ses devoirs passent « en retard »). C'est utile avec une base créée par une version précédente du prototype : ses devoirs sont conservés, mais rattachés à une date et non à un cours.
+**Menu → À propos de Sablio → Mise au point… → Réinitialiser la démonstration** remplace les devoirs par ceux de la démonstration, recalculés à partir d'aujourd'hui (la démonstration est calée sur le jour où la base est créée ; au fil des semaines, ses devoirs passent « en retard »). C'est utile avec une base créée par une version précédente de Sablio : ses devoirs sont conservés, mais rattachés à une date et non à un cours.
 
 ## Version navigateur, installable (PWA)
 
@@ -109,7 +109,7 @@ Depuis WSL, le serveur est joignable par Edge sous Windows à l'adresse `http://
 
 ## Données et sauvegarde
 
-Les devoirs sont dans une base SQLite (WebAssembly) enregistrée dans le stockage privé du navigateur (OPFS), dans Electron comme dans Edge. Le schéma est versionné (`PRAGMA user_version`, voir `src/schema.js`) : une base plus ancienne est migrée à l'ouverture, et une base plus récente que le prototype est refusée. `npm install` copie SQLite dans `src/vendor/sqlite/` (fichiers non versionnés) : il faut l'avoir lancé avant de servir `src/`.
+Les devoirs sont dans une base SQLite (WebAssembly) enregistrée dans le stockage privé du navigateur (OPFS), dans Electron comme dans Edge. Le schéma est versionné (`PRAGMA user_version`, voir `src/schema.js`) : une base plus ancienne est migrée à l'ouverture, et une base plus récente que l’application est refusée. `npm install` copie SQLite dans `src/vendor/sqlite/` (fichiers non versionnés) : il faut l'avoir lancé avant de servir `src/`.
 
 Dans **Menu → Réglages → Données** :
 
@@ -140,9 +140,9 @@ npm run verifier-en-ligne    # contrôle dans Chromium : console, base, service 
 ## Version Windows portable
 
 ```sh
-npm run preparer-windows          # dist/windows/Sablio-prototype.exe (358 Mo décompressé)
+npm run preparer-windows          # dist/windows/Sablio.exe (358 Mo décompressé)
 scripts/publier-windows.sh --essai  # archive dist/Sablio-X.Y.Z-windows-x64.zip, rien de publié
-npm run publier-windows           # release GitHub vX.Y.Z (pré-version) avec l'archive
+npm run publier-windows           # release GitHub vX.Y.Z avec l'archive
 ```
 
 L'exécutable n'est **pas signé** : le Contrôle intelligent des applications de Windows 11 le bloque (voir `docs/faisabilite.md`). Chaque release demande une nouvelle version (`package.json` et `src/version.js`) et un commit déjà poussé. Le guide pointe vers la dernière release.
@@ -170,7 +170,7 @@ git push -f origin web release   # les tags déplacés, sur GitHub
 | `src/app/devoirs.js` | Devoirs : listes, détail, saisie, report |
 | `src/app/emploi-du-temps.js`, `agenda.js`, `jours-sans-cours.js`, `echange.js` | Écran Emploi du temps : cours, matières, activités, cycle ; agenda ; vacances ; export et import |
 | `src/app/verrou.js`, `donnees.js`, `outils.js`, `actions.js`, `fenetres.js` | Verrou, base et sauvegardes, panneau d'outils, actions et clavier, fenêtres |
-| `src/app/essais.js` | Essais d'interface lancés par les captures (propre au prototype) |
+| `src/app/essais.js` | Essais d'interface lancés par les captures (essais seulement) |
 | `src/secours.js`, `src/secours.html`, `src/secours-page.js` | Code adulte oublié : code de demande et code de secours du jour |
 | `src/vacances.js` | Vacances scolaires officielles (zones A, B, C), à mettre à jour chaque année |
 | `src/contenu.js` | Nettoyage du texte mis en forme d'un devoir, version brute |

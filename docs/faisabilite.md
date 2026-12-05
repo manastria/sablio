@@ -1,6 +1,6 @@
 # Refonte : étude de faisabilité
 
-État : **faisabilité**. Un prototype existe (le dossier du projet). Ce document consigne les contraintes, les choix provisoires et les risques, pour ne pas les redécouvrir.
+État : **faisabilité**. Un prototype existait à cette date ; Sablio est sorti de cet état avec la version 1.0.0 (décembre 2026). Ce document consigne les contraintes, les choix provisoires et les risques, pour ne pas les redécouvrir.
 
 ## Objectif
 

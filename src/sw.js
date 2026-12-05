@@ -1,10 +1,10 @@
 // Service worker : garde l'application en cache pour qu'elle fonctionne hors ligne.
 //
-// Stratégie du prototype : le réseau d'abord (les modifications sont visibles
-// tout de suite pendant la mise au point), le cache si le réseau ne répond pas.
-// L'application définitive mettra plutôt tout en cache d'un bloc, par version.
+// Stratégie : le réseau d'abord (les modifications sont visibles tout de
+// suite), le cache si le réseau ne répond pas.
+// À envisager : tout mettre en cache d'un bloc, par version.
 
-const CACHE = 'sablio-5';
+const CACHE = 'sablio-6';
 const DELAI_RESEAU = 3000;
 const FICHIERS = [
   './',

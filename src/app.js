@@ -1,4 +1,4 @@
-// Point d'entrée de Sablio (prototype) : charge les modules de l'interface
+// Point d'entrée de Sablio : charge les modules de l'interface
 // (chacun pose ses écouteurs), branche les actions des données et démarre.
 // Les modules sont dans app/ ; la logique sans DOM dans emploi-du-temps.js,
 // contenu.js, secours.js, vacances.js.

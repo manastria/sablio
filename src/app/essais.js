@@ -1,5 +1,5 @@
 // Essais d'interface pour les captures automatiques (main.js) et accès
-// window.sablioEssais. Propre au prototype.
+// window.sablioEssais. Sert seulement aux essais.
 
 import * as edt from '../emploi-du-temps.js';
 import * as sauvegarde from '../sauvegarde.js';

@@ -143,9 +143,9 @@ Le script exclut du site `main.js`, `main-ecole-directe.js`, `preload.js` et `ec
 **Version Windows portable** (non signée) :
 
 ```sh
-npm run preparer-windows            # dist/windows/Sablio-prototype.exe, pour essayer en local
+npm run preparer-windows            # dist/windows/Sablio.exe, pour essayer en local
 scripts/publier-windows.sh --essai  # archive, rien de publié
-npm run publier-windows             # release GitHub vX.Y.Z (pré-version)
+npm run publier-windows             # release GitHub vX.Y.Z
 ```
 
 Demande une nouvelle version dans `package.json` **et** `src/version.js` (`tests/version.test.mjs` vérifie qu'elles concordent) et un commit déjà poussé.
