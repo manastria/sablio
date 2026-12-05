@@ -1,4 +1,5 @@
-# Sablio sur sablio.manastria.fr (hébergement Infomaniak, Apache).
+# Sablio sur sablio.manastria.fr (hébergement Infomaniak, Apache), dossier sablio/
+# du site manastria.fr. Ses règles de réécriture remplacent celles de la racine.
 # Publié par scripts/publier.sh : ne pas modifier sur le serveur.
 
 # --- Repris de la configuration d'Infomaniak ---
@@ -19,6 +20,11 @@ AddType font/woff2 .woff2
 AddCharset utf-8 .html .js .mjs .css .json
 
 RewriteEngine On
+
+# Adresse directe du dossier (manastria.fr/sablio/…) → son nom de domaine : les
+# données de l'élève sont liées à l'adresse. THE_REQUEST est la demande du navigateur.
+RewriteCond %{THE_REQUEST} \s/+sablio[/?\s]
+RewriteRule ^(.*)$ https://sablio.manastria.fr/$1 [R=302,L]
 
 # Toujours en HTTPS : le service worker et l'accès aux fichiers l'exigent.
 RewriteCond %{HTTPS} !=on

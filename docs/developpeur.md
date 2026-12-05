@@ -138,7 +138,7 @@ npm run publier              # tests, assemblage dans dist/web, envoi
 npm run verifier-en-ligne    # contrôle dans Chromium : console, base, service worker, secours
 ```
 
-Le script exclut du site `main.js`, `main-ecole-directe.js`, `preload.js` et `ecole-directe.js` (inutiles ou inutilisables dans un navigateur). Il ne synchronise que `sites/sablio.manastria.fr` : ne jamais élargir, d'autres sites sont dans `sites/`. `web/.htaccess` est publié avec le site.
+Le script exclut du site `main.js`, `main-ecole-directe.js`, `preload.js` et `ecole-directe.js` (inutiles ou inutilisables dans un navigateur). Il ne synchronise que `sites/manastria.fr/sablio` : ne jamais élargir, le dossier parent contient la page publique et les cours. `web/.htaccess` est publié avec le site.
 
 **Version Windows portable** (non signée) :
 

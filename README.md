@@ -125,7 +125,7 @@ Les données sont liées à l'adresse : celles de `http://localhost:8765` ne ser
 
 ## En ligne : https://sablio.manastria.fr/
 
-Hébergement Infomaniak (Apache), envoi par rclone (partage SFTP `infomaniak-web`, dossier `sites/sablio.manastria.fr`).
+Hébergement Infomaniak (Apache), envoi par rclone (partage SFTP `infomaniak-web`, dossier `sites/manastria.fr/sablio`, servi sous `sablio.manastria.fr` par le `.htaccess` du site principal).
 
 ```sh
 scripts/publier.sh --essai   # ce qui serait envoyé ou supprimé

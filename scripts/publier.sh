@@ -11,7 +11,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DISTANT="infomaniak-web:sites/sablio.manastria.fr"
+# Sablio est un dossier du site manastria.fr, que le .htaccess de la racine sert
+# sous le nom sablio.manastria.fr (voir ../sio-accueil). Ne rien viser plus large.
+DISTANT="infomaniak-web:sites/manastria.fr/sablio"
 SORTIE="dist/web"
 
 npm test --silent

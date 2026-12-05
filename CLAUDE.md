@@ -28,7 +28,7 @@ Tout est en français : interface, code (noms, commentaires), documents, message
 
 ## Publier
 
-- `scripts/publier.sh --essai`, puis `npm run publier`, puis `npm run verifier-en-ligne`. Hébergement Infomaniak via rclone, partage `infomaniak-web`, dossier `sites/sablio.manastria.fr` (chemin relatif). Ne jamais synchroniser plus large : d'autres sites sont dans `sites/`.
+- `scripts/publier.sh --essai`, puis `npm run publier`, puis `npm run verifier-en-ligne`. Hébergement Infomaniak via rclone, partage `infomaniak-web`, dossier `sites/manastria.fr/sablio` (chemin relatif). Ne jamais synchroniser plus large : le dossier parent contient la page publique et les cours. `sablio.manastria.fr` est un alias du site `manastria.fr` ; le `.htaccess` racine, qui l'aiguille vers ce dossier, est géré dans `../sio-accueil`.
 - Version Windows : `scripts/publier-windows.sh --essai`, puis `npm run publier-windows` (nouvelle version dans `package.json` et `src/version.js`, commit poussé). Seulement à la demande du mainteneur.
 - Tags mobiles `web` et `release` déplacés par ces deux scripts ; `npm run etat` montre le décalage avec HEAD. Les pousser : `git push -f origin web release`.
 - `web/.htaccess` (HTTPS, types MIME `.mjs` et `.wasm`, pas de cache pour la page et le service worker, `/secours`) est publié avec le site.
