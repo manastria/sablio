@@ -1,12 +1,18 @@
-/* Guide de Sablio : une page de lecture, mêmes couleurs que l'application. */
+/* Guide de Sablio : une page de lecture, à l'identité manastria (voir ../sio-accueil/README.md) :
+   signature bleue et frise en tête ; la couleur de Sablio, le sable de son sablier,
+   pour le bouton et les repères de titre, avec un texte foncé (le blanc y serait illisible). */
 :root {
-  --fond: #f6f4ef;
-  --surface: #ffffff;
-  --surface-2: #ece8e0;
-  --texte: #1d1d1f;
-  --texte-doux: #5b5b63;
-  --bord: #dcd7cd;
-  --accent: #2f6fbf;
+  --bleu: #1e486f;
+  --creme: #f7f2e8;
+  --sable: #e89618;
+  --encre: #1c2b3a;
+  --fond: #f7f2e8;
+  --surface: #fffdf8;
+  --surface-2: #efe8d9;
+  --texte: #1c2b3a;
+  --texte-doux: #4f5b69;
+  --bord: #ded3bd;
+  --accent: #1e486f;
   color-scheme: light dark;
 }
 
@@ -18,7 +24,7 @@
     --texte: #f2f2f4;
     --texte-doux: #a6a6b0;
     --bord: #34343c;
-    --accent: #79a8ff;
+    --accent: #8dbbe6;
   }
 }
 
@@ -34,38 +40,63 @@ body {
 }
 
 a { color: var(--accent); }
+main a, footer a { text-underline-offset: .18em; }
 
-.entete, .sommaire, main, footer { max-width: 56rem; margin: 0 auto; padding: 0 1rem; }
+.largeur, .sommaire, main, footer { max-width: 56rem; margin: 0 auto; padding: 0 1rem; }
 
-.entete { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding-top: 2rem; }
-.entete img { border-radius: 14px; }
-.entete h1 { margin: 0; font-size: 2.2em; line-height: 1.1; }
-.entete p { margin: 0.2rem 0 0; color: var(--texte-doux); font-size: 1.15em; }
-.entete .bouton { margin-left: auto; }
+.reserve { position: absolute; }
 
-.bouton {
-  display: inline-block;
-  padding: 0.55em 1.1em;
-  border-radius: 10px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.bouton.principal { background: var(--accent); color: var(--fond); }
+/* En-tête : signature manastria, puis Sablio. */
+.haut { background: var(--bleu); color: #fff; }
+.signature { display: flex; align-items: center; gap: 1rem; padding: .8rem 0 .7rem; border-bottom: 1px solid #ffffff40; }
+.signature a { display: inline-flex; align-items: center; gap: .55rem; color: #fff; text-decoration: none; font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
+.signature a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.signature svg { width: 1.6rem; height: 1.5rem; fill: currentColor; }
+.signature span { margin-left: auto; font-size: .95rem; }
+.bande { position: relative; overflow: hidden; }
+.filigrane { position: absolute; right: 1rem; bottom: -3.2rem; width: 14rem; height: 13rem; fill: currentColor; opacity: .13; }
+.outil { position: relative; display: flex; align-items: flex-start; gap: 1.1rem; flex-wrap: wrap; padding: 1.5rem 0 1.7rem; }
+.logo { display: block; border: 3px solid var(--creme); border-radius: 17px; }
+.outil h1 { margin: 0; font-size: 2.6rem; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
+.outil p { margin: .2rem 0 0; font-size: 1.15rem; }
+
+.ouvrir { display: inline-block; padding: .55em 1.1em; border: 2px solid var(--creme); border-radius: 0 1rem 0 1rem; background: var(--sable); color: var(--encre); font-weight: 700; text-decoration: none; }
+.outil .ouvrir { margin-top: .9rem; }
+.haut a:focus-visible, .reduite a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* La frise manastria ; sa deuxième couleur est celle de Sablio. */
+.frise { height: .9rem; border-top: .25rem solid var(--creme); background: linear-gradient(90deg, #0f766e 25%, var(--sable) 0 50%, #5b3a9e 0 75%, #a8305a 0); }
+
+/* Barre réduite (voir guide.js). */
+.reduite { position: fixed; inset: 0 0 auto 0; z-index: 10; background: var(--bleu); color: #fff; box-shadow: 0 2px 8px #0004; transform: translateY(-110%); visibility: hidden; transition: transform .2s, visibility .2s; }
+.reduite.visible { transform: none; visibility: visible; }
+.reduite .ligne { display: flex; align-items: center; gap: .6rem; padding-top: .45rem; padding-bottom: .45rem; }
+.reduite .logo { border-width: 2px; border-radius: 9px; }
+.reduite b { font-size: 1.2rem; }
+.reduite .de { display: inline-flex; align-items: center; gap: .35rem; padding-left: .6rem; border-left: 1px solid #ffffff66; color: #fff; text-decoration: none; font-size: .9rem; }
+.reduite .de svg { width: 1.1rem; height: 1rem; fill: currentColor; }
+.reduite .ouvrir { margin-left: auto; padding: .25em .9em; }
+.reduite nav { display: flex; gap: 1.1rem; overflow-x: auto; white-space: nowrap; padding-bottom: .5rem; }
+.reduite nav a { color: #fff; text-decoration: none; font-size: .95rem; }
+.reduite nav a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.reduite .frise { height: .5rem; border-top-width: .15rem; }
 
 .sommaire {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 1rem;
-  margin-top: 1.5rem;
+  margin-top: .8rem;
   padding-top: 0.8rem;
   padding-bottom: 0.8rem;
-  border-top: 1px solid var(--bord);
   border-bottom: 1px solid var(--bord);
 }
 .sommaire a { text-decoration: none; font-weight: 600; }
 
 section { padding-top: 1.5rem; }
 h2 { font-size: 1.5em; margin: 1rem 0 0.6rem; }
+h2::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .45em; border-radius: 0 .3em 0 .3em; background: var(--sable); }
+/* Les ancres ne doivent pas arriver sous la barre réduite. */
+section, h3[id], p[id] { scroll-margin-top: 7rem; }
 
 figure {
   margin: 1.2rem 0 1.8rem;
@@ -83,3 +114,13 @@ figure.petite { max-width: 26rem; }
 .etapes { padding-left: 1.4em; }
 
 footer { margin-top: 2rem; padding-bottom: 3rem; border-top: 1px solid var(--bord); color: var(--texte-doux); }
+
+@media (prefers-reduced-motion: reduce) { .reduite { transition: none; } }
+
+@media (max-width: 34rem) {
+  .filigrane { width: 9rem; height: 8.4rem; bottom: -2rem; opacity: .1; }
+  .signature span, .reduite .de span, .reduite nav { display: none; }
+  section, h3[id], p[id] { scroll-margin-top: 4.5rem; }
+}
+
+@media print { .reduite { display: none; } }

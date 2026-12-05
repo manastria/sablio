@@ -24,6 +24,7 @@ Tout est en français : interface, code (noms, commentaires), documents, message
 
 ## Guide
 
+- Identité manastria (signature, frise, couleur sable) décrite dans `../sio-accueil/README.md`. Pas de style ni de script dans la page (politique de sécurité) : `guide.css` et `guide.js`. Les fichiers de `guide/` ne sont pas dans la liste `FICHIERS` du service worker.
 - `src/guide/index.html` : page publique de présentation et mode d'emploi (`/guide/`). Ne jamais y nommer un trouble (élève non étiqueté). Après un changement visible, `npm run captures` puis `python3 scripts/images-guide.py` pour rafraîchir les images.
 
 ## Publier

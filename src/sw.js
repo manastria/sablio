@@ -4,7 +4,7 @@
 // suite), le cache si le réseau ne répond pas.
 // À envisager : tout mettre en cache d'un bloc, par version.
 
-const CACHE = 'sablio-7';
+const CACHE = 'sablio-8';
 const DELAI_RESEAU = 3000;
 const FICHIERS = [
   './',
